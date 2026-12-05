@@ -1,0 +1,106 @@
+{
+  "profile": {
+    "acl": {
+      "inet": {
+        "access": "list",
+        "items": [
+          {
+            "url": "api.example.test",
+            "protocol": "HTTPS",
+            "descr": "Интернет",
+            "port": 0,
+            "name": "ExampleAPI0"
+          },
+          {
+            "url": "api.example.test",
+            "protocol": "HTTPS",
+            "descr": "Интернет",
+            "port": 443,
+            "name": "ExampleAPI443"
+          }
+        ]
+      },
+      "app": {
+        "access": "full",
+        "items": [
+          {
+            "wild": "\"C:\\Tools\\export.exe\" */codex/%_report.txt --label=\"Привет мир\"",
+            "descr": "Приложение",
+            "name": "ExportTool"
+          }
+        ]
+      },
+      "module": {
+        "access": "list",
+        "items": [
+          {
+            "hash": "2jmj7l5rSw0yVb/vlWAYkK/YBwk=",
+            "descr": "Модуль",
+            "name": "Экспорт.epf"
+          }
+        ]
+      },
+      "addin": {
+        "access": "full",
+        "items": [
+          {
+            "hash": "2jmj7l5rSw0yVb/vlWAYkK/YBwk=",
+            "descr": "Компонента",
+            "name": "Zeta64.dll"
+          },
+          {
+            "hash": "2jmj7l5rSw0yVb/vlWAYkK/YBwk=",
+            "descr": "Компонента",
+            "name": "Альфа64.dll"
+          }
+        ]
+      },
+      "com": {
+        "access": "list",
+        "items": [
+          {
+            "host": "localhost",
+            "id": "1586eac8-6547-4b32-83e7-bac1c8048205",
+            "fileName": "",
+            "descr": "COM",
+            "name": "Codex.Export.Component"
+          }
+        ]
+      },
+      "directory": {
+        "access": "full",
+        "items": [
+          {
+            "allowedWrite": false,
+            "allowedRead": true,
+            "descr": "Каталог обмена",
+            "physicalPath": "C:\\Temp\\Экспорт",
+            "alias": "/codex/export"
+          }
+        ]
+      }
+    },
+    "modules-not-available-for-extension": [
+      "ОбщийМодуль.Секретный"
+    ],
+    "modules-available-for-extension": [
+      "ОбщийМодуль.ЭкспортТест",
+      "Справочник.Товары.МодульОбъекта"
+    ],
+    "all-modules-extension": true,
+    "right-extension": true,
+    "crypto": true,
+    "privileged-mode-roles": [
+      "RoleA",
+      "RoleB"
+    ],
+    "full-privileged-mode": true,
+    "config": true,
+    "right-extension-definition-roles": [
+      "RoleLimit1",
+      "RoleLimit2"
+    ],
+    "descr": "Профиль «экспорт» с \"кавычками\"\nВторая строка"
+  },
+  "schemaVersion": 1
+}

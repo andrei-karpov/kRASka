@@ -1,0 +1,543 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Полное состояние профиля безопасности RAC v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "profile"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Подсказка редактору. Сервис не загружает схему по этому адресу; выбирает доверенную локальную схему по schemaVersion."
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "profile": {
+      "type": "object",
+      "description": "Один профиль. Имя задаётся profileName при регистрации; назначение базе выполняется отдельной операцией apply.",
+      "additionalProperties": false,
+      "required": [
+        "descr",
+        "config",
+        "full-privileged-mode",
+        "privileged-mode-roles",
+        "crypto",
+        "right-extension",
+        "right-extension-definition-roles",
+        "all-modules-extension",
+        "modules-available-for-extension",
+        "modules-not-available-for-extension",
+        "acl"
+      ],
+      "properties": {
+        "descr": {
+          "type": "string",
+          "description": "Описание профиля безопасности"
+        },
+        "config": {
+          "type": "boolean",
+          "description": "Может использоваться как профиль безопасности безопасного режима"
+        },
+        "full-privileged-mode": {
+          "type": "boolean",
+          "description": "Разрешен полный доступ к привилегированному режиму"
+        },
+        "privileged-mode-roles": {
+          "type": "array",
+          "description": "Роли привилегированного режима",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^;\\r\\n\\u0000]+$"
+          }
+        },
+        "crypto": {
+          "type": "boolean",
+          "description": "Разрешен полный доступ к функциям криптографии"
+        },
+        "right-extension": {
+          "type": "boolean",
+          "description": "Разрешен полный доступ к расширению прав доступа"
+        },
+        "right-extension-definition-roles": {
+          "type": "array",
+          "description": "Роли, ограничивающие расширение прав доступа",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^;\\r\\n\\u0000]+$"
+          }
+        },
+        "all-modules-extension": {
+          "type": "boolean",
+          "description": "Разрешен полный доступ к расширению всех модулей"
+        },
+        "modules-available-for-extension": {
+          "type": "array",
+          "description": "Доступные для расширения модули",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^;\\r\\n\\u0000]+$"
+          }
+        },
+        "modules-not-available-for-extension": {
+          "type": "array",
+          "description": "Недоступные для расширения модули",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^;\\r\\n\\u0000]+$"
+          }
+        },
+        "acl": {
+          "type": "object",
+          "description": "Управление списками доступа",
+          "additionalProperties": false,
+          "required": [
+            "directory",
+            "com",
+            "addin",
+            "module",
+            "app",
+            "inet"
+          ],
+          "properties": {
+            "directory": {
+              "$ref": "#/$defs/directory"
+            },
+            "com": {
+              "$ref": "#/$defs/com"
+            },
+            "addin": {
+              "$ref": "#/$defs/addin"
+            },
+            "module": {
+              "$ref": "#/$defs/module"
+            },
+            "app": {
+              "$ref": "#/$defs/app"
+            },
+            "inet": {
+              "$ref": "#/$defs/inet"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "directoryItem": {
+      "type": "object",
+      "description": "Виртуальный каталог RAC profile acl directory.",
+      "additionalProperties": false,
+      "required": [
+        "alias",
+        "descr",
+        "physicalPath",
+        "allowedRead",
+        "allowedWrite"
+      ],
+      "properties": {
+        "alias": {
+          "type": "string",
+          "description": "Уникальный логический путь виртуального каталога. Для Debian/Linux начинается с /, регистр значим. Для Windows используется синтаксис пути Windows. Код 1С обращается к этому пути.",
+          "minLength": 1,
+          "examples": [
+            "/exchange"
+          ]
+        },
+        "descr": {
+          "type": "string",
+          "description": "Описание назначения записи. Пустая строка допустима."
+        },
+        "physicalPath": {
+          "type": "string",
+          "description": "Физический путь на сервере 1С. Для Debian/Linux регистр значим. Макросы: %r, %i, %z, %s, %c, %p, %e, %t, %u, %a, %n, %%. Каталоги с %s, %c и %p удаляются по завершении сеанса, соединения и безопасного режима соответственно. Учитывайте права ОС.",
+          "minLength": 1,
+          "examples": [
+            "/srv/1c/exchange",
+            "/srv/1c/session/%i/%s"
+          ]
+        },
+        "allowedRead": {
+          "type": "boolean",
+          "description": "Разрешить чтение из виртуального каталога.",
+          "examples": [
+            true
+          ]
+        },
+        "allowedWrite": {
+          "type": "boolean",
+          "description": "Разрешить запись в виртуальный каталог.",
+          "examples": [
+            false
+          ]
+        }
+      }
+    },
+    "comItem": {
+      "type": "object",
+      "description": "COM-класс. Допустимость сочетания fileName/id/host проверяет адаптер RAC.",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "descr",
+        "fileName",
+        "id",
+        "host"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Имя записи, уникальное в пределах этого вида ACL.",
+          "minLength": 1,
+          "examples": [
+            "Example.Component"
+          ]
+        },
+        "descr": {
+          "type": "string",
+          "description": "Описание назначения записи. Пустая строка допустима."
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Файл или моникер COM-класса (--fileName)."
+        },
+        "id": {
+          "type": "string",
+          "description": "CLSID COM-класса: UUID без фигурных скобок; пустая строка для отсутствующего значения.",
+          "pattern": "^(?:[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})?$",
+          "examples": [
+            "11111111-2222-3333-4444-555555555555"
+          ]
+        },
+        "host": {
+          "type": "string",
+          "description": "Компьютер COM-объекта: localhost — текущий, пустая строка — любой компьютер.",
+          "examples": [
+            "localhost"
+          ]
+        }
+      }
+    },
+    "addinItem": {
+      "type": "object",
+      "description": "Внешняя компонента. Для Native API указывайте checksum бинарника нужной ОС и разрядности; разные бинарники требуют отдельных разрешений.",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "descr",
+        "hash"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Имя записи, уникальное в пределах этого вида ACL.",
+          "minLength": 1,
+          "examples": [
+            "ExampleAddinLinux64"
+          ]
+        },
+        "descr": {
+          "type": "string",
+          "description": "Описание назначения записи. Пустая строка допустима."
+        },
+        "hash": {
+          "type": "string",
+          "description": "Контрольная сумма SHA-1 в Base64: 28 символов, 20 байт после декодирования. Схема проверяет синтаксис Base64; алгоритм и длину проверяет адаптер версии RAC.",
+          "minLength": 4,
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$",
+          "examples": [
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          ]
+        }
+      }
+    },
+    "moduleItem": {
+      "type": "object",
+      "description": "Разрешённый внешний модуль. Для расширения используйте контрольную сумму, полученную средствами платформы.",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "descr",
+        "hash"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Имя записи, уникальное в пределах этого вида ACL.",
+          "minLength": 1,
+          "examples": [
+            "Exchange.epf"
+          ]
+        },
+        "descr": {
+          "type": "string",
+          "description": "Описание назначения записи. Пустая строка допустима."
+        },
+        "hash": {
+          "type": "string",
+          "description": "Контрольная сумма SHA-1 в Base64: 28 символов, 20 байт после декодирования. Схема проверяет синтаксис Base64; алгоритм и длину проверяет адаптер версии RAC.",
+          "minLength": 4,
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$",
+          "examples": [
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          ]
+        }
+      }
+    },
+    "appItem": {
+      "type": "object",
+      "description": "Разрешённое приложение.",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "descr",
+        "wild"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Имя записи, уникальное в пределах этого вида ACL.",
+          "minLength": 1,
+          "examples": [
+            "ExampleTool"
+          ]
+        },
+        "descr": {
+          "type": "string",
+          "description": "Описание назначения записи. Пустая строка допустима."
+        },
+        "wild": {
+          "type": "string",
+          "description": "Шаблон команды и аргументов в синтаксисе 1С: % — последовательность символов, _ — один символ, * в начале слова — файловый аргумент с заменой виртуального пути физическим. Аргумент с пробелами заключают в кавычки. Для Debian/Linux указывайте серверный путь к программе.",
+          "minLength": 1,
+          "examples": [
+            "/usr/bin/convert */exchange/%.png */exchange/%.jpg"
+          ]
+        }
+      }
+    },
+    "inetItem": {
+      "type": "object",
+      "description": "Ресурс интернет.",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "descr",
+        "protocol",
+        "url",
+        "port"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Имя записи, уникальное в пределах этого вида ACL.",
+          "minLength": 1,
+          "examples": [
+            "PartnerAPI"
+          ]
+        },
+        "descr": {
+          "type": "string",
+          "description": "Описание назначения записи. Пустая строка допустима."
+        },
+        "protocol": {
+          "type": "string",
+          "description": "Протокол: IMAP, POP3, SMTP, HTTP, HTTPS, FTP или FTPS. Регистр незначим. Поддержку проверяет адаптер версии RAC.",
+          "minLength": 1,
+          "examples": [
+            "HTTPS"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "description": "Адрес ресурса без протокола, обычно DNS-имя или IP-адрес. Например api.example.com, без https://. Не используйте путь HTTP-запроса как ограничение доступа.",
+          "minLength": 1,
+          "examples": [
+            "api.example.com"
+          ]
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "TCP-порт от 0 до 65535. Для точного ограничения укажите ненулевой порт.",
+          "examples": [
+            443
+          ]
+        }
+      }
+    },
+    "directory": {
+      "type": "object",
+      "description": "Доступ к каталогам файловой системы сервера 1С.",
+      "additionalProperties": false,
+      "required": [
+        "access",
+        "items"
+      ],
+      "properties": {
+        "access": {
+          "type": "string",
+          "enum": [
+            "list",
+            "full"
+          ],
+          "description": "Режим доступа: list — доступ по списку исключений; full — полный доступ. При full список сохраняется, но не ограничивает доступ."
+        },
+        "items": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/directoryItem"
+          },
+          "description": "Полный список разрешённых виртуальных каталогов. Синхронизируется и при Пустой массив удаляет все записи этого вида. Ключ alias должен быть уникален внутри списка."
+        }
+      }
+    },
+    "com": {
+      "type": "object",
+      "description": "Доступ к COM-классам; использование COM поддерживается на серверах Windows. Для Debian обычно задают access=list и items=[], но схема допускает заполненный список для Windows.",
+      "additionalProperties": false,
+      "required": [
+        "access",
+        "items"
+      ],
+      "properties": {
+        "access": {
+          "type": "string",
+          "enum": [
+            "list",
+            "full"
+          ],
+          "description": "Режим доступа: list — доступ по списку исключений; full — полный доступ. При full список сохраняется, но не ограничивает доступ."
+        },
+        "items": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/comItem"
+          },
+          "description": "Полный список разрешённых COM-классов. Синхронизируется и при access=full. Пустой массив удаляет все записи этого вида. Ключ name должен быть уникален внутри списка."
+        }
+      }
+    },
+    "addin": {
+      "type": "object",
+      "description": "Доступ к внешним компонентам.",
+      "additionalProperties": false,
+      "required": [
+        "access",
+        "items"
+      ],
+      "properties": {
+        "access": {
+          "type": "string",
+          "enum": [
+            "list",
+            "full"
+          ],
+          "description": "Режим доступа: list — доступ по списку исключений; full — полный доступ. При full список сохраняется, но не ограничивает доступ."
+        },
+        "items": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/addinItem"
+          },
+          "description": "Полный список разрешённых внешних компонент. Синхронизируется и при access=full. Пустой массив удаляет все записи этого вида. Ключ name должен быть уникален внутри списка."
+        }
+      }
+    },
+    "module": {
+      "type": "object",
+      "description": "Внешние отчёты, обработки и расширения, разрешённые без безопасного режима. items задаёт полный состав записей этого вида ACL.",
+      "additionalProperties": false,
+      "required": [
+        "access",
+        "items"
+      ],
+      "properties": {
+        "access": {
+          "type": "string",
+          "enum": [
+            "list",
+            "full"
+          ],
+          "description": "Режим доступа: list — доступ по списку исключений; full — полный доступ. При full список сохраняется, но не ограничивает доступ."
+        },
+        "items": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/moduleItem"
+          },
+          "description": "Полный список разрешённых внешних модулей. Синхронизируется и при access=full. Пустой массив удаляет все записи этого вида. Ключ name должен быть уникален внутри списка."
+        }
+      }
+    },
+    "app": {
+      "type": "object",
+      "description": "Доступ к запуску приложений ОС на сервере 1С.",
+      "additionalProperties": false,
+      "required": [
+        "access",
+        "items"
+      ],
+      "properties": {
+        "access": {
+          "type": "string",
+          "enum": [
+            "list",
+            "full"
+          ],
+          "description": "Режим доступа: list — доступ по списку исключений; full — полный доступ. При full список сохраняется, но не ограничивает доступ."
+        },
+        "items": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/appItem"
+          },
+          "description": "Полный список разрешённых приложений ОС. Синхронизируется и при access=full. Пустой массив удаляет все записи этого вида. Ключ name должен быть уникален внутри списка."
+        }
+      }
+    },
+    "inet": {
+      "type": "object",
+      "description": "Доступ к интернет-ресурсам.",
+      "additionalProperties": false,
+      "required": [
+        "access",
+        "items"
+      ],
+      "properties": {
+        "access": {
+          "type": "string",
+          "enum": [
+            "list",
+            "full"
+          ],
+          "description": "Режим доступа: list — доступ по списку исключений; full — полный доступ. При full список сохраняется, но не ограничивает доступ."
+        },
+        "items": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/inetItem"
+          },
+          "description": "Полный список разрешённых интернет-ресурсов. Синхронизируется и при access=full. Пустой массив удаляет все записи этого вида. Ключ name должен быть уникален внутри списка."
+        }
+      }
+    }
+  }
+}

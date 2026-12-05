@@ -1,0 +1,75 @@
+name                                : RAS_Console_Test
+descr                               : Isolated
+config                              : no
+priv                                : no
+directory                           : list
+com                                 : list
+addin                               : list
+module                              : list
+app                                 : list
+inet                                : list
+crypto                              : no
+right-extension                     : no
+right-extension-definition-roles    : 
+all-modules-extension               : no
+modules-available-for-extension     : 
+modules-not-available-for-extension : 
+privileged-mode-roles               : 
+
+name                                : Codex_Export_Map_1
+descr                               : 
+config                              : no
+priv                                : no
+directory                           : list
+com                                 : list
+addin                               : list
+module                              : list
+app                                 : list
+inet                                : list
+crypto                              : no
+right-extension                     : no
+right-extension-definition-roles    : 
+all-modules-extension               : yes
+modules-available-for-extension     : 
+modules-not-available-for-extension : 
+privileged-mode-roles               : 
+
+name                                : Codex_Export_Map_2
+descr                               : 
+config                              : no
+priv                                : no
+directory                           : list
+com                                 : list
+addin                               : list
+module                              : full
+app                                 : list
+inet                                : list
+crypto                              : no
+right-extension                     : no
+right-extension-definition-roles    : 
+all-modules-extension               : no
+modules-available-for-extension     : 
+modules-not-available-for-extension : 
+privileged-mode-roles               : 
+
+name                                : RasDotNetProbe
+descr                               : Строка 1
+
+Строка 2: "кавычки" C:\Temp\file
+config                              : no
+priv                                : no
+directory                           : list
+com                                 : list
+addin                               : list
+module                              : list
+app                                 : list
+inet                                : list
+crypto                              : no
+right-extension                     : no
+right-extension-definition-roles    : 
+all-modules-extension               : no
+modules-available-for-extension     : 
+modules-not-available-for-extension : 
+privileged-mode-roles               : 
+
+

@@ -1,0 +1,85 @@
+{
+  "$schema": "./security-profile.schema.json",
+  "schemaVersion": 1,
+  "profile": {
+    "descr": "Иллюстрация полей всех шести типов. Не применять к кластеру.",
+    "config": false,
+    "full-privileged-mode": false,
+    "privileged-mode-roles": [],
+    "crypto": false,
+    "right-extension": false,
+    "right-extension-definition-roles": [],
+    "all-modules-extension": false,
+    "modules-available-for-extension": [],
+    "modules-not-available-for-extension": [],
+    "acl": {
+      "directory": {
+        "access": "list",
+        "items": [
+          {
+            "alias": "/exchange",
+            "descr": "Каталог обмена",
+            "physicalPath": "/srv/onec/exchange",
+            "allowedRead": true,
+            "allowedWrite": true
+          }
+        ]
+      },
+      "com": {
+        "access": "list",
+        "items": [
+          {
+            "name": "Example.Component",
+            "descr": "Условный COM-класс",
+            "fileName": "",
+            "id": "11111111-2222-3333-4444-555555555555",
+            "host": ""
+          }
+        ]
+      },
+      "addin": {
+        "access": "list",
+        "items": [
+          {
+            "name": "ExampleAddin",
+            "descr": "Условная компонента",
+            "hash": "AAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        ]
+      },
+      "module": {
+        "access": "list",
+        "items": [
+          {
+            "name": "Exchange.epf",
+            "descr": "Условный пример; hash необходимо заменить контрольной суммой реального файла.",
+            "hash": "AAAAAAAAAAAAAAAAAAAAAAAAAAA="
+          }
+        ]
+      },
+      "app": {
+        "access": "list",
+        "items": [
+          {
+            "name": "ExampleTool",
+            "descr": "Условный шаблон",
+            "wild": "/opt/example/tool */exchange/%.txt"
+          }
+        ]
+      },
+      "inet": {
+        "access": "list",
+        "items": [
+          {
+            "name": "ExampleAPI",
+            "descr": "Условный адрес",
+            "protocol": "https",
+            "url": "api.example.com",
+            "port": 443
+          }
+        ]
+      }
+    }
+  }
+}
+

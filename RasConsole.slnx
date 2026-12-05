@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RasConsole.Core/RasConsole.Core.csproj" />
+    <Project Path="src/RasConsole.Desktop/RasConsole.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RasConsole.Tests/RasConsole.Tests.csproj" />
+    <Project Path="tests/RasConsole.UiTests/RasConsole.UiTests.csproj" />
+  </Folder>
+</Solution>

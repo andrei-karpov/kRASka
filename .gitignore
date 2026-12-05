@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+artifacts/
+settings.json
+workspace.json
+logs/
+startup-error.txt
+*.user
+
+

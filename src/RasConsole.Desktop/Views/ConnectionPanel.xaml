@@ -1,0 +1,56 @@
+<UserControl x:Class="RasConsole.Desktop.Views.ConnectionPanel" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:RasConsole.Desktop.Views" PreviewKeyDown="Fields_KeyDown">
+ <Border Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+  <StackPanel>
+   <Grid x:Name="PanelHeader" Margin="12,6" MinHeight="32">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <TextBlock x:Name="ConnectionTitle" Text="RAS" MaxWidth="180" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+    <TextBlock x:Name="Summary" Grid.Column="1" Text="Укажите сервер и данные входа" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,16,0"/>
+    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+     <local:BusyRing x:Name="HeaderSpinner" Visibility="Collapsed" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center"/>
+     <local:CommandButton x:Name="HeaderCancel" Content="Отменить подключение" Icon="close" Visibility="Collapsed" Click="Cancel_Click"/>
+     <local:CommandButton x:Name="HeaderSubmit" Content="Подключить" Icon="connect" Style="{StaticResource AccentCommandButton}" Click="Submit_Click" Visibility="Collapsed"/>
+     <local:CommandButton x:Name="ToggleButton" Content="Свернуть параметры" Icon="up" Click="Toggle_Click"/>
+     <ContentControl Content="{Binding TrailingActions,RelativeSource={RelativeSource AncestorType=local:ConnectionPanel}}" VerticalContentAlignment="Center" Margin="8,0,0,0"/>
+    </StackPanel>
+   </Grid>
+   <StackPanel x:Name="Fields" Margin="8,0,8,8" KeyboardNavigation.TabNavigation="Continue">
+    <Grid x:Name="ConnectionLocation">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="200"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+     <StackPanel x:Name="ServerProfileFields" Visibility="Collapsed"><Label Content="Имя сервера" Target="{Binding ElementName=ServerName}" FontSize="12" Foreground="{DynamicResource Muted}" Padding="0,0,0,4"/><TextBox x:Name="ServerName" Height="32" AutomationProperties.Name="Имя серверного подключения"/></StackPanel>
+     <StackPanel Grid.Column="2"><Label Content="Способ подключения" Target="{Binding ElementName=AuthenticationMode}" FontSize="12" Foreground="{DynamicResource Muted}" Padding="0,0,0,4"/><ComboBox x:Name="AuthenticationMode" Height="32" SelectedIndex="0" SelectionChanged="AuthenticationMode_Changed" AutomationProperties.Name="Способ подключения"><ComboBoxItem Content="RAS"/><ComboBoxItem Content="Windows / COM"/></ComboBox></StackPanel>
+     <StackPanel x:Name="RasConnectionFields" Grid.Column="4"><Label x:Name="EndpointLabel" Content="Адрес RAS · сервер:порт" Target="{Binding ElementName=Endpoint}" FontSize="12" Foreground="{DynamicResource Muted}" Padding="0,0,0,4"/><TextBox x:Name="Endpoint" Height="32" ToolTip="Например, 127.0.0.1:1545" AutomationProperties.LabeledBy="{Binding ElementName=EndpointLabel}"/></StackPanel>
+     <StackPanel x:Name="WindowsConnectionFields" Grid.Column="4" Visibility="Collapsed"><Label x:Name="WindowsEndpointLabel" Content="Агент 1С · сервер:порт" Target="{Binding ElementName=WindowsAgentEndpoint}" FontSize="12" Foreground="{DynamicResource Muted}" Padding="0,0,0,4"/><TextBox x:Name="WindowsAgentEndpoint" Height="32" Text="localhost:1540" AutomationProperties.LabeledBy="{Binding ElementName=WindowsEndpointLabel}"/></StackPanel>
+    </Grid>
+    <Grid Margin="0,4,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="ProfileHint" Text="Настройки этого сервера" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" Margin="0,0,16,0"/><TextBlock x:Name="PlatformSummary" Grid.Column="1" FontSize="12" Foreground="{DynamicResource Muted}"/></Grid>
+    <TabControl x:Name="ConnectionTabs" Style="{StaticResource ConnectionTabsStyle}" ItemContainerStyle="{StaticResource ConnectionTabStyle}">
+     <TabItem x:Name="ClusterTab" Header="Кластер"><StackPanel><local:CredentialFields x:Name="ClusterCredentials" Purpose="Администратор кластера"/><TextBlock Text="Для управления кластерами, сеансами и профилями безопасности." Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap"/></StackPanel></TabItem>
+     <TabItem x:Name="AgentTab" Header="Агент"><StackPanel><local:CredentialFields x:Name="AgentCredentials" Purpose="Администратор агента"/><TextBlock Text="Укажите данные, если у центрального сервера настроены администраторы агента." Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap"/></StackPanel></TabItem>
+     <TabItem x:Name="InfobaseTab" Header="База"><StackPanel><local:CredentialFields x:Name="InfobaseCredentials" Purpose="Администратор базы"/><TextBlock Text="Используются для операций, требующих прав администратора информационной базы." Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap"/></StackPanel></TabItem>
+     <TabItem x:Name="RasTab" Header="Платформа и RAS">
+      <StackPanel x:Name="RasTools">
+       <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="32"/></Grid.RowDefinitions>
+        <Label Content="Платформа 1С" Target="{Binding ElementName=Installations}" FontSize="12" Foreground="{DynamicResource Muted}" Padding="0,0,0,4"/><Label Grid.Column="2" Content="Файл rac.exe" Target="{Binding ElementName=RacPath}" FontSize="12" Foreground="{DynamicResource Muted}" Padding="0,0,0,4"/>
+        <ComboBox x:Name="Installations" Grid.Row="1" Height="32" SelectionChanged="Installation_Changed" AutomationProperties.Name="Платформа 1С"/><TextBox x:Name="RacPath" Grid.Row="1" Grid.Column="2" Height="32" AutomationProperties.Name="Файл rac.exe"/><local:CommandButton x:Name="BrowseRac" Grid.Row="1" Grid.Column="4" Margin="0" Icon="folder" Content="Выбрать rac.exe" Click="BrowseRac_Click"/>
+       </Grid>
+       <CheckBox x:Name="LaunchRas" Content="Запустить локальный RAS перед подключением" Checked="Launch_Changed" Unchecked="Launch_Changed" Margin="0,4"/>
+       <Grid x:Name="LocalFields" IsEnabled="False"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="32"/></Grid.RowDefinitions>
+        <Label Content="Агент 1С · сервер:порт" Target="{Binding ElementName=AgentEndpoint}" FontSize="12" Foreground="{DynamicResource Muted}" Padding="0,0,0,4"/><Label Grid.Column="2" Content="Файл ras.exe" Target="{Binding ElementName=RasPath}" FontSize="12" Foreground="{DynamicResource Muted}" Padding="0,0,0,4"/>
+        <TextBox x:Name="AgentEndpoint" Grid.Row="1" Height="32" AutomationProperties.Name="Агент локального RAS"/><TextBox x:Name="RasPath" Grid.Row="1" Grid.Column="2" Height="32" AutomationProperties.Name="Файл ras.exe"/><local:CommandButton x:Name="BrowseRas" Grid.Row="1" Grid.Column="4" Margin="0" Content="Выбрать ras.exe" Icon="folder" Click="BrowseRas_Click"/>
+       </Grid>
+       <StackPanel x:Name="ReserveSection" Margin="0,8,0,0" Visibility="Collapsed"><Label Content="Резервные адреса RAS · через запятую" Target="{Binding ElementName=ReserveAddresses}" FontSize="12" Foreground="{DynamicResource Muted}" Padding="0,0,0,4"/><TextBox x:Name="ReserveAddresses" Height="32" AutomationProperties.Name="Резервные адреса RAS" ToolTip="Используются при подключении этого сервера, например ras2:1545, ras3:1545"/></StackPanel>
+      </StackPanel>
+     </TabItem>
+    </TabControl>
+    <StackPanel x:Name="ComDetails" Visibility="Collapsed" Margin="0,8,0,0"><TextBlock Text="Вход с текущей учётной записью Windows" FontWeight="SemiBold"/><TextBlock x:Name="WindowsAccount" Margin="0,8,0,12"/><TextBlock x:Name="ComInformation" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/><TextBlock Text="У администратора кластера должна быть включена аутентификация ОС и указан этот пользователь. Версия COM должна совпадать с сервером." FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/></StackPanel>
+   </StackPanel>
+   <Grid x:Name="FooterRow" Margin="16,8,16,12"><TextBlock Text="Пароли не сохраняются" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/><StackPanel HorizontalAlignment="Right" Orientation="Horizontal"><Button x:Name="SaveProfile" Content="Сохранить" Visibility="Collapsed" Click="SaveProfile_Click" Height="32" MinWidth="96" Margin="0,0,8,0"/><Button x:Name="CancelConnect" Content="Отмена" Visibility="Collapsed" Click="Cancel_Click" Height="32" MinWidth="84" Margin="0,0,8,0"/><Button x:Name="Submit" Content="Подключить" Style="{StaticResource Primary}" Height="32" Width="144" Margin="0" Click="Submit_Click" KeyboardNavigation.TabIndex="2"/></StackPanel></Grid>
+   <Border x:Name="DeleteConfirmation" Visibility="Collapsed" Background="{DynamicResource Surface2}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="8,8"><DockPanel><StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0"><Button x:Name="CancelDelete" Content="Отмена" Click="CancelDelete_Click" Height="32" Margin="0,0,8,0"/><Button x:Name="ConfirmDelete" Content="Удалить сервер" Foreground="{DynamicResource Danger}" Click="ConfirmDelete_Click" Height="32"/></StackPanel><TextBlock x:Name="DeleteQuestion" TextWrapping="Wrap" VerticalAlignment="Center"/></DockPanel></Border>
+   <Border x:Name="ProgressDetails" Visibility="Collapsed" Background="{DynamicResource Surface2}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="8,8">
+    <StackPanel><TextBlock x:Name="StageText" Text="Готово к подключению" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/><TextBox x:Name="DetailText" Text="" IsReadOnly="True" BorderThickness="0" Background="Transparent" Padding="0" MinHeight="0" MaxHeight="40" VerticalScrollBarVisibility="Auto" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"/></StackPanel>
+   </Border>
+  </StackPanel>
+ </Border>
+</UserControl>
+
+
+
