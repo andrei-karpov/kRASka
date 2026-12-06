@@ -81,7 +81,7 @@ public sealed partial class MainWindow
     private async Task ConnectServer(ConnectionBookmark profile, ConnectionSettings candidate, Action<string> progress)
     {
         using var source = new CancellationTokenSource(); attempts[profile.Id] = source;
-        var host = connections.Values.Select(c => c.Host).FirstOrDefault(h => h.Matches(candidate)) ?? new RasHost(); var owned = !connections.Values.Any(c => ReferenceEquals(c.Host, host)); pendingHosts[profile.Id] = host;
+        var host = connections.Values.Select(c => c.Host).FirstOrDefault(h => h.Matches(candidate)) ?? new RasHost(); pendingHosts[profile.Id] = host;
         try
         {
             progress("Чтение возможностей RAC…");
@@ -104,9 +104,12 @@ public sealed partial class MainWindow
             if (service is null) throw error ?? new InvalidOperationException("RAS недоступен.");
             source.Token.ThrowIfCancellationRequested();
             if (connections.Remove(profile.Id, out var previous) && !ReferenceEquals(previous.Host, host) && !connections.Values.Any(c => ReferenceEquals(c.Host, previous.Host))) previous.Host.Dispose();
-            connections[profile.Id] = new(service, host); ServerTree(); status.Text = "Подключено: " + profile.Name;
+            connections[profile.Id] = new(service, host);
+            var branch = roots.FirstOrDefault()?.Children.FirstOrDefault(n => n.ServerId == profile.Id);
+            if (branch is not null) { branch.Children.Clear(); if (current?.ServerId == profile.Id && current.Section is not null) tree.SelectedItem = branch; }
+            ServerTree(); status.Text = "Подключено: " + profile.Name;
         }
-        catch { if (owned && !connections.Values.Any(c => ReferenceEquals(c.Host, host))) host.Dispose(); throw; }
+        catch { if (!connections.Values.Any(c => ReferenceEquals(c.Host, host)) && !pendingHosts.Any(p => p.Key != profile.Id && ReferenceEquals(p.Value, host))) host.Dispose(); throw; }
         finally { attempts.Remove(profile.Id); pendingHosts.Remove(profile.Id); }
     }
     private async Task ConnectSelected()
@@ -120,7 +123,7 @@ public sealed partial class MainWindow
     {
         if (SelectedServer() is not { } profile || !await Confirm("Удалить сервер «" + profile.Name + "» и его сохранённые настройки?", "Удалить сервер")) return;
         attempts.GetValueOrDefault(profile.Id)?.Cancel();
-        if (connections.Remove(profile.Id, out var connected) && !connections.Values.Any(c => ReferenceEquals(c.Host, connected.Host))) connected.Host.Dispose();
+        if (connections.Remove(profile.Id, out var connected) && !connections.Values.Any(c => ReferenceEquals(c.Host, connected.Host)) && !pendingHosts.Any(p => p.Key != profile.Id && ReferenceEquals(p.Value, connected.Host))) connected.Host.Dispose();
         preferences.Connections.Remove(profile); preferences.InfobaseAuthentication.RemoveAll(e => e.ConnectionId == profile.Id); connectionCards.Remove(profile.Id); await SavePreferences(); current = null; ServerTree();
     }
 }
