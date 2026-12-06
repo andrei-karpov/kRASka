@@ -30,6 +30,7 @@ public static class Sections
 
 public sealed class AdministrationService(IRacTransport transport, PlatformCapabilities capabilities, ConnectionSettings settings)
 {
+    public Func<AdminContext, Operations.InfobaseAuthentication?>? InfobaseAuthentication { get; set; }
     public IRacTransport Transport { get; } = transport;
     public PlatformCapabilities Capabilities { get; } = capabilities;
     public ConnectionSettings Settings { get; } = settings.Clone();
@@ -62,7 +63,10 @@ public sealed class AdministrationService(IRacTransport transport, PlatformCapab
         if (supported.ContainsKey("agent-user")) Set("agent-key", Settings.AgentKey, true);
         Set("cluster-user", Settings.ClusterUser); Set("cluster-pwd", Settings.ClusterPassword);
         if (supported.ContainsKey("cluster-user")) Set("cluster-key", Settings.ClusterKey, true);
-        Set("infobase-user", Settings.InfobaseUser); Set("infobase-pwd", Settings.InfobasePassword);
+        var authContext = context with { Cluster = fields?.GetValueOrDefault("cluster") ?? context.Cluster, Infobase = fields?.GetValueOrDefault("infobase") ?? context.Infobase };
+        var database = InfobaseAuthentication?.Invoke(authContext);
+        Set("infobase-user", InfobaseAuthentication is null ? Settings.InfobaseUser : database?.UserName);
+        Set("infobase-pwd", InfobaseAuthentication is null ? Settings.InfobasePassword : database?.Password);
         }
         if (fields is not null)
             foreach (var pair in fields)

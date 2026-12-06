@@ -53,16 +53,16 @@ internal static class AuthUiChecks
 
             var extra = settings.Clone(); extra.AgentUser = "Агент"; extra.AgentPassword = "agent-demo"; extra.InfobaseUser = "Администратор базы"; extra.InfobasePassword = "base-demo";
             panel.Configure(extra); await panel.SubmitAsync();
-            check(captured?.AgentPassword == "agent-demo" && captured.InfobasePassword == "base-demo" && captured.ClusterPassword == "demo-password", "agent, cluster and database credentials remain separate");
+            check(captured?.AgentPassword == "agent-demo" && captured.InfobasePassword.Length == 0 && captured.InfobaseUser.Length == 0 && captured.ClusterPassword == "demo-password" && panel.InfobaseTab.Visibility == Visibility.Collapsed, "RAS settings contain agent and cluster credentials and exclude infobase credentials");
             await main.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
             render(main, Path.Combine(output, "auth-extra-dark-1440.png"), 1440, 900, 96);
-            foreach (var role in new[] { panel.AgentCredentials, panel.InfobaseCredentials })
+            foreach (var role in new[] { panel.AgentCredentials })
             {
                 (ReferenceEquals(role, panel.AgentCredentials) ? panel.AgentTab : panel.InfobaseTab).IsSelected = true; main.UpdateLayout();
                 check(role.CredentialInputs.Visibility == Visibility.Visible && role.Secret.Visibility == Visibility.Visible && role.ActualHeight >= 92 && Aligned(role.UserName, role.Secret, role.Reveal), "expanded credentials expose aligned usable fields " + role.Purpose);
             }
             panel.ClusterTab.IsSelected = true;
-            check(panel.AgentTab.Header.ToString()!.Contains("задан", StringComparison.Ordinal) && panel.InfobaseTab.Header.ToString()!.Contains("задана", StringComparison.Ordinal), "inactive credential tabs disclose their use");
+            check(panel.AgentTab.Header.ToString()!.Contains("задан", StringComparison.Ordinal), "inactive agent credential tab discloses its use");
             panel.AuthenticationMode.SelectedIndex = 1; panel.WindowsAccount.Text = @"DOMAIN\user"; await panel.SubmitAsync();
             check(captured?.UseWindowsAuthentication == true && captured.ClusterPassword.Length == 0 && captured.ClusterKey.Length == 0 && captured.AgentPassword.Length == 0 && captured.InfobasePassword.Length == 0 && panel.ConnectionTabs.Visibility == Visibility.Collapsed && panel.ComDetails.Visibility == Visibility.Visible, "Windows mode hides and excludes all 1C credentials");
             render(main, Path.Combine(output, "auth-windows-dark-1100.png"), 1100, 760, 96);

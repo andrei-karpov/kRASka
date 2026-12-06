@@ -11,112 +11,8 @@ namespace RasConsole.Desktop.Views;
 
 public static class Ui
 {
-    public static readonly Dictionary<string, string> Labels = new(StringComparer.Ordinal)
-    {
-        ["name"] = "Имя",
-        ["address"] = "Адрес", ["platform"] = "Платформа 1С", ["mode"] = "Подключение", ["state"] = "Состояние",
-        ["descr"] = "Описание",
-        ["host"] = "Компьютер",
-        ["port"] = "Порт",
-        ["cluster"] = "Кластер",
-        ["infobase"] = "Информационная база",
-        ["server"] = "Рабочий сервер",
-        ["manager"] = "Менеджер",
-        ["process"] = "Рабочий процесс",
-        ["session"] = "Сеанс",
-        ["connection"] = "Соединение",
-        ["user-name"] = "Пользователь",
-        ["app-id"] = "Приложение",
-        ["started-at"] = "Начало",
-        ["last-active-at"] = "Последняя активность",
-        ["alias"] = "Псевдоним",
-        ["physicalPath"] = "Физический путь",
-        ["allowedRead"] = "Разрешить чтение",
-        ["allowedWrite"] = "Разрешить запись",
-        ["fileName"] = "Имя файла",
-        ["id"] = "Идентификатор COM",
-        ["hash"] = "SHA-1 (Base64)",
-        ["wild"] = "Строка запуска",
-        ["url"] = "Адрес",
-        ["protocol"] = "Протокол",
-        ["config"] = "Для безопасного режима",
-        ["priv"] = "Полный привилегированный режим",
-        ["full-privileged-mode"] = "Полный привилегированный режим",
-        ["privileged-mode-roles"] = "Роли привилегированного режима",
-        ["crypto"] = "Криптография",
-        ["right-extension"] = "Расширение прав доступа",
-        ["right-extension-definition-roles"] = "Роли, ограничивающие расширение прав",
-        ["all-modules-extension"] = "Расширение всех модулей",
-        ["modules-available-for-extension"] = "Доступные для расширения модули",
-        ["modules-not-available-for-extension"] = "Недоступные для расширения модули",
-        ["pwd"] = "Пароль",
-        ["auth"] = "Способы аутентификации",
-        ["os-user"] = "Пользователь ОС",
-        ["publickey"] = "Публичный ключ",
-        ["dbms"] = "СУБД",
-        ["db-server"] = "Сервер СУБД",
-        ["db-name"] = "База данных СУБД",
-        ["db-user"] = "Пользователь СУБД",
-        ["db-pwd"] = "Пароль СУБД",
-        ["license-distribution"] = "Выдача клиентских лицензий",
-        ["sessions-deny"] = "Блокировка начала сеансов",
-        ["scheduled-jobs-deny"] = "Блокировка регламентных заданий",
-        ["denied-message"] = "Сообщение блокировки",
-        ["denied-from"] = "Начало блокировки",
-        ["denied-to"] = "Окончание блокировки",
-        ["permission-code"] = "Код разрешения",
-        ["safe-mode-security-profile-name"] = "Профиль безопасного режима",
-        ["security-profile-name"] = "Профиль безопасности",
-        ["access"] = "Режим доступа",
-        ["collection-time"] = "Период накопления",
-        ["group"] = "Группировка",
-        ["filter-type"] = "Тип отбора",
-        ["filter"] = "Значение отбора",
-        ["action"] = "Действие",
-        ["counter"] = "Счётчик",
-        ["limit"] = "Ограничение",
-        ["rule"] = "Требование",
-        ["rule-type"] = "Тип требования",
-        ["position"] = "Позиция",
-        ["object-type"] = "Объект требования",
-        ["service-name"] = "Сервис",
-        ["infobase-name"] = "Имя информационной базы",
-        ["service-data-dir"] = "Каталог данных сервиса",
-        ["restart-schedule"] = "Расписание перезапуска"
-    };
-    static Ui()
-    {
-        foreach (var (key, value) in new Dictionary<string, string>
-        {
-            ["agent-host"] = "Компьютер",
-            ["agent-port"] = "Порт агента",
-            ["cluster-port"] = "Порт менеджера",
-            ["security-level"] = "Уровень защиты",
-            ["load-balancing-mode"] = "Балансировка",
-            ["expiration-timeout"] = "Перезапуск, сек",
-            ["lifetime-limit"] = "Срок жизни, сек",
-            ["session-id"] = "Сеанс",
-            ["conn-id"] = "Соединение",
-            ["using"] = "Использование",
-            ["infobases-limit"] = "ИБ на процесс",
-            ["pid"] = "PID",
-            ["memory-size"] = "Память",
-            ["is-enable"] = "Включён",
-            ["running"] = "Работает",
-            ["connected-at"] = "Начало",
-            ["hibernate"] = "Спящий сеанс",
-            ["directory"] = "Доступ к файлам",
-            ["com"] = "Доступ к COM",
-            ["addin"] = "Внешние компоненты",
-            ["module"] = "Внешние модули",
-            ["app"] = "Внешние приложения",
-            ["inet"] = "Интернет-ресурсы",
-            ["error-message"] = "Сообщение",
-            ["full-privileged-mode"] = "Полный привилегированный режим",
-            ["main-only"] = "Только главный менеджер"
-        }) Labels[key] = value;
-    }
-    public static string Label(string key) => Labels.GetValueOrDefault(key, key);
+    public static readonly Dictionary<string, string> Labels = FieldLabels.Labels;
+    public static string Label(string key) => FieldLabels.Label(key);
     public static TextBlock Text(string text, double size = 13, bool muted = false)
     { var b = new TextBlock { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap }; b.SetResourceReference(TextBlock.ForegroundProperty, muted ? "Muted" : "Ink"); return b; }
     public static Button Button(string text, RoutedEventHandler action, bool primary = false)
@@ -136,10 +32,12 @@ public sealed class EditorDialog : FormDialog
     private sealed record Entry(OptionSpec Spec, CheckBox Include, Control Input, string Original);
     private readonly List<Entry> entries = [];
     private bool saving;
+    private string objectKey = "";
     public EditorDialog(MainWindow owner, string title, IEnumerable<OptionSpec> options, RacRecord? original, string key,
         Func<Dictionary<string, string>, Task> save, IReadOnlySet<string>? exclude = null,
         Func<Dictionary<string, string>, string>? preview = null, IReadOnlyDictionary<string, string>? variables = null) : base(owner, title)
     {
+        objectKey = key;
         foreach (var spec in options.OrderBy(x => x.Name == key ? 0 : x.Name == "name" ? 1 : x.Name == "descr" ? 2 : 3))
         {
             if (exclude?.Contains(spec.Name) == true || spec.Name is "create-database" or "drop-database" || spec.Name == "priv" && options.Any(x => x.Name == "full-privileged-mode")) continue;
@@ -217,6 +115,21 @@ public sealed class EditorDialog : FormDialog
             finally { saving = false; IsBusy = false; Actions.IsEnabled = true; Body.IsEnabled = true; }
         };
         Closing += (_, e) => { if (saving) e.Cancel = true; };
+    }
+    internal void ReloadValues(RacRecord values)
+    {
+        for (var index = 0; index < entries.Count; index++)
+        {
+            var entry = entries[index]; if (entry.Spec.Secret) continue;
+            var value = values.Get(entry.Spec.Name == "full-privileged-mode" ? "priv" : entry.Spec.Name);
+            if (entry.Spec.Choices.Contains("yes") && entry.Spec.Choices.Contains("no")) value = value is "1" ? "yes" : value is "0" ? "no" : value;
+            if (entry.Input is TextBox text) text.Text = value;
+            else if (entry.Input is ComboBox choice) choice.SelectedItem = value;
+            else if (entry.Input is CheckBox flag) flag.IsChecked = value == RacTransport.Flag;
+            entry.Include.IsChecked = entry.Spec.Name == objectKey || values.ContainsKey(entry.Spec.Name) || entry.Spec.Required;
+            entry.Input.IsEnabled = entry.Spec.Name != objectKey && entry.Include.IsChecked == true;
+            entries[index] = entry with { Original = value };
+        }
     }
 }
 

@@ -17,8 +17,8 @@ internal static class Program
     {
         if (args.Length == 1 && args[0] == "--com-worker") return RasConsole.Core.Com.WindowsComWorker.Run();
         var app = new Application();
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/RasConsole;component/Themes/Dark.xaml", UriKind.Relative) });
-        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/RasConsole;component/Themes/Controls.xaml", UriKind.Relative) });
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/kRASka;component/Themes/Dark.xaml", UriKind.Relative) });
+        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/kRASka;component/Themes/Controls.xaml", UriKind.Relative) });
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         var result = 1;
         app.Dispatcher.InvokeAsync(async () =>
@@ -211,6 +211,7 @@ internal static class Program
         Check(Application.Current.Windows.Count == windows, "console navigation creates no extra windows");
         await OperatorUiChecks.RunAsync(main, root, rac, Check);
         await ServerProfileUiChecks.RunAsync(root, rac, Check);
+        await InfobaseAuthUiChecks.RunAsync(root, Check);
         await ServerManagementUiChecks.RunAsync(root, rac, Check);
         App.SetTheme("Dark");
         if (native)

@@ -10,5 +10,7 @@ if($ArtifactsPath){$publishArguments+=@('--artifacts-path',$ArtifactsPath)}
 & $Dotnet @publishArguments
 if($LASTEXITCODE -ne 0){throw 'Framework-dependent publish failed'}
 Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination (Join-Path $Output 'README.md')
+Copy-Item -LiteralPath (Join-Path $root 'docs') -Destination (Join-Path $Output 'docs') -Recurse -Force
+Copy-Item -LiteralPath (Join-Path $root 'licenses') -Destination (Join-Path $Output 'licenses') -Recurse -Force
 Write-Output 'Requires .NET 8 Desktop Runtime x64.'
-Write-Output (Join-Path $Output 'RasConsole.exe')
+Write-Output (Join-Path $Output 'kRASka.exe')

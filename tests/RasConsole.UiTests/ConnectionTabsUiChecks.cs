@@ -29,7 +29,7 @@ internal static class ConnectionTabsUiChecks
             foreach (var theme in new[] { "Dark", "Light" }) foreach (var size in new[] { (1000, 620), (1100, 760), (1440, 900) })
             {
                 App.SetTheme(theme);
-                foreach (var tab in new[] { panel.ClusterTab, panel.AgentTab, panel.InfobaseTab, panel.RasTab })
+                foreach (var tab in new[] { panel.ClusterTab, panel.AgentTab, panel.RasTab })
                 {
                     tab.IsSelected = true;
                     Program.Render(main, Path.Combine(output, $"tabs-{tab.Name}-{theme.ToLowerInvariant()}-{size.Item1}.png"), size.Item1, size.Item2);
@@ -39,8 +39,8 @@ internal static class ConnectionTabsUiChecks
                     check(targetBox.Height >= 32 && targetBox.Bottom <= Box(card.BodyScroll).Bottom + 1, "selected tab fields are fully in view " + theme + " " + size.Item1 + " " + tab.Name);
                 }
             }
-            check(!panel.IsDirty && panel.ClusterPassword.Password == "cluster-demo" && panel.AgentPassword.Password == "agent-demo" && panel.InfobasePassword.Password == "base-demo", "tab navigation changes no settings and preserves all credentials");
-            check(panel.PlatformSummary.Text.Contains("8.3.27", StringComparison.Ordinal) && panel.AgentTab.Header.ToString()!.Contains("задан", StringComparison.Ordinal) && panel.InfobaseTab.Header.ToString()!.Contains("задана", StringComparison.Ordinal), "platform and separate authentication are discoverable from every tab");
+            check(!panel.IsDirty && panel.ClusterPassword.Password == "cluster-demo" && panel.AgentPassword.Password == "agent-demo" && panel.InfobasePassword.Password.Length == 0, "tab navigation preserves server credentials and excludes infobase credentials");
+            check(panel.PlatformSummary.Text.Contains("8.3.27", StringComparison.Ordinal) && panel.AgentTab.Header.ToString()!.Contains("задан", StringComparison.Ordinal), "platform and separate server authentication are discoverable from every tab");
             App.SetTheme("Dark"); panel.RasTab.IsSelected = true;
             Program.Render(main, Path.Combine(output, "tabs-ras-dark-150-percent.png"), 1000, 620, 144); Fits("150 percent render");
 
@@ -60,7 +60,7 @@ internal static class ConnectionTabsUiChecks
             await panel.SubmitAsync(); main.UpdateLayout();
             check(panel.AgentTab.IsSelected && panel.AgentKey.ActualHeight == 32 && panel.AgentKey.Text.EndsWith(".missing", StringComparison.Ordinal), "hidden agent key error reveals the correct role without losing the key path");
             panel.Configure(settings); panel.InfobaseCredentials.UserName.Text = ""; panel.ClusterTab.IsSelected = true; await panel.SubmitAsync();
-            check(panel.InfobaseTab.IsSelected && panel.DetailText.Text.Contains("имя администратора", StringComparison.Ordinal), "hidden database credential error reveals the database tab");
+            check(captured is not null && captured.InfobaseUser.Length == 0 && panel.InfobaseTab.Visibility == Visibility.Collapsed, "inactive legacy infobase fields cannot block server connection");
 
             panel.Configure(settings); panel.AuthenticationMode.SelectedIndex = 1; panel.WindowsAccount.Text = @"DOMAIN\user";
             foreach (var theme in new[] { "Dark", "Light" })
@@ -69,7 +69,7 @@ internal static class ConnectionTabsUiChecks
                 check(panel.ConnectionTabs.Visibility == Visibility.Collapsed && panel.ComDetails.Visibility == Visibility.Visible && panel.WindowsAccount.ActualHeight > 0, "COM presents Windows information without unused tabs " + theme);
             }
             panel.AuthenticationMode.SelectedIndex = 0;
-            check(panel.ClusterPassword.Password == "cluster-demo" && panel.AgentPassword.Password == "agent-demo" && panel.InfobasePassword.Password == "base-demo", "switching COM and RAS preserves in-memory credentials");
+            check(panel.ClusterPassword.Password == "cluster-demo" && panel.AgentPassword.Password == "agent-demo" && panel.InfobasePassword.Password.Length == 0, "switching COM and RAS preserves server credentials in memory");
 
             panel.ReserveAddresses.Text = "unfinished-ras-draft"; panel.AuthenticationMode.SelectedIndex = 1;
             await panel.SaveProfileAsync!();
@@ -86,7 +86,7 @@ internal static class ConnectionTabsUiChecks
             App.SetTheme("Dark"); panel.Configure(settings); var gate = new TaskCompletionSource<string>();
             panel.ConnectAsync = (_, _, progress, token) => { progress.Report("Ожидаем ответ RAS…"); return gate.Task.WaitAsync(token); };
             var pending = panel.SubmitAsync();
-            foreach (var tab in new[] { panel.ClusterTab, panel.AgentTab, panel.InfobaseTab, panel.RasTab })
+            foreach (var tab in new[] { panel.ClusterTab, panel.AgentTab, panel.RasTab })
             {
                 tab.IsSelected = true; Program.Render(main, Path.Combine(output, "tabs-pending-" + tab.Name + ".png"), 1000, 620);
                 Fits("pending " + tab.Name);

@@ -32,7 +32,7 @@ public partial class ConnectionPanel : UserControl
     internal bool AreInputsEnabled => ConnectionLocation.IsEnabled;
     private void SetInputsEnabled(bool value)
     {
-        ConnectionLocation.IsEnabled = ClusterCredentials.IsEnabled = AgentCredentials.IsEnabled = InfobaseCredentials.IsEnabled = RasTools.IsEnabled = value;
+        ConnectionLocation.IsEnabled = ClusterCredentials.IsEnabled = AgentCredentials.IsEnabled = InfobaseCredentials.IsEnabled = RasTools.IsEnabled = SavePasswords.IsEnabled = value;
     }
     internal void SetEditorMode(bool value)
     {
@@ -56,6 +56,7 @@ public partial class ConnectionPanel : UserControl
     {
         InitializeComponent();
         RacPath.TextChanged += (_, _) => UpdatePlatformSummary();
+        SavePasswords.Checked += (_, _) => MarkDirty(); SavePasswords.Unchecked += (_, _) => MarkDirty();
         AgentCredentials.Changed += (_, _) => UpdateCredentialSummary();
         InfobaseCredentials.Changed += (_, _) => UpdateCredentialSummary();
         UpdateAuthenticationMode(); UpdateCredentialSummary(); UpdatePlatformSummary();
@@ -76,9 +77,9 @@ public partial class ConnectionPanel : UserControl
         Endpoint.Text = settings.Endpoint; RacPath.Text = settings.RacPath; RasPath.Text = settings.RasPath; AgentEndpoint.Text = settings.AgentEndpoint;
         ClusterCredentials.Configure(settings.ClusterUser, settings.ClusterPassword, settings.ClusterKey, showPasswordByDefault: true);
         AgentCredentials.Configure(settings.AgentUser, settings.AgentPassword, settings.AgentKey);
-        InfobaseCredentials.Configure(settings.InfobaseUser, settings.InfobasePassword, allowKey: false);
+        InfobaseCredentials.Configure("", "", allowKey: false);
         static void SetMode(CredentialFields fields, string mode) { if (mode is "none" or "password" or "key") fields.Mode.SelectedIndex = mode == "none" ? 0 : mode == "key" ? 2 : 1; }
-        SetMode(ClusterCredentials, settings.ClusterAuthentication); SetMode(AgentCredentials, settings.AgentAuthentication); SetMode(InfobaseCredentials, settings.InfobaseAuthentication);
+        SetMode(ClusterCredentials, settings.ClusterAuthentication); SetMode(AgentCredentials, settings.AgentAuthentication);
         ClusterTab.IsSelected = true;
         var installations = PlatformDiscovery.Find(); Installations.ItemsSource = installations;
         var selected = installations.FirstOrDefault(p => string.Equals(p.RacPath, settings.RacPath, StringComparison.OrdinalIgnoreCase));
@@ -94,15 +95,15 @@ public partial class ConnectionPanel : UserControl
         Summary.Text = settings.UseWindowsAuthentication ? settings.AgentEndpoint + " · Windows" : settings.Endpoint;
         configuring = false; IsDirty = false;
     }
-    internal void ConfigureProfile(string name, IEnumerable<string> reserves)
+    internal void ConfigureProfile(string name, IEnumerable<string> reserves, bool savePasswords = false)
     {
         configuring = true; ServerProfileFields.Visibility = SaveProfile.Visibility = Visibility.Visible;
-        ServerName.Text = name; ReserveAddresses.Text = string.Join(", ", reserves); configuring = false;
+        ServerName.Text = name; ReserveAddresses.Text = string.Join(", ", reserves); SavePasswords.IsChecked = savePasswords; configuring = false;
         ReserveSection.Visibility = AuthenticationMode.SelectedIndex == 1 ? Visibility.Collapsed : Visibility.Visible;
         IsDirty = false; UpdateProfileHint();
     }
     private void MarkDirty() { if (configuring || ServerProfileFields.Visibility != Visibility.Visible) return; IsDirty = true; UpdateProfileHint(); }
-    internal void MarkProfileSaved(bool reconnect = false) { IsDirty = false; savedPending = reconnect; UpdateProfileHint(); if (!reconnect) ProfileHint.Text = "Сохранено для этого сервера. Пароль потребуется ввести после запуска."; }
+    internal void MarkProfileSaved(bool reconnect = false) { IsDirty = false; savedPending = reconnect; UpdateProfileHint(); if (!reconnect) ProfileHint.Text = SavePasswords.IsChecked == true ? "Сохранено. Пароли защищены учётной записью ОС." : "Сохранено. Пароли действуют до закрытия приложения."; }
     internal void SetActiveConnection(string? address, bool reconnect = false)
     {
         activeAddress = address;
@@ -206,7 +207,7 @@ public partial class ConnectionPanel : UserControl
         }
         var cluster = Read(ClusterCredentials);
         var agent = Read(AgentCredentials);
-        var infobase = Read(InfobaseCredentials);
+        var infobase = new CredentialValues();
         return new()
         {
             RacPath = RacPath.Text.Trim(), RasPath = RasPath.Text.Trim(), Endpoint = Endpoint.Text.Trim(),

@@ -69,7 +69,7 @@ public partial class MainWindow
     }
     private ConnectionPanel RegisterPanel(ConnectionBookmark profile, ConnectionPanel? panel = null)
     {
-        panel ??= new ConnectionPanel(); panel.Configure(profile.Settings); panel.ConfigureProfile(profile.Name, profile.ReserveEndpoints);
+        panel ??= new ConnectionPanel(); panel.Configure(profile.Settings); panel.ConfigureProfile(profile.Name, profile.ReserveEndpoints, profile.SavePasswords);
         panel.ConnectAsync = (candidate, launch, progress, token) => ConnectServer(profile.Id, panel, candidate, launch, progress, token);
         panel.SaveProfileAsync = async () => { await SaveServerProfile(profile.Id, panel, panel.CaptureSettings()); };
         panel.DeleteProfileAsync = () => DeleteServerConfirmedAsync(profile.Id);
@@ -94,6 +94,7 @@ public partial class MainWindow
         var name = panel.ServerName.Text.Trim(); if (name.Length == 0) name = Address(candidate);
         if (preferences.Connections.Any(b => b.Id != id && b.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) throw new ArgumentException("Укажите другое имя: сервер с таким названием уже сохранён.");
         var profile = ServerProfile(id) ?? throw new InvalidOperationException("Профиль сервера не найден.");
+        await credentialVault.SaveServerAsync(profile, candidate, panel.SavePasswords.IsChecked == true);
         profile.Name = name; profile.Settings = candidate.Clone(); profile.ReserveEndpoints = reserves.ToList();
         if (!preferences.Connections.Contains(profile)) preferences.Connections.Add(profile); drafts.Remove(id);
         AddSavedServer(profile);
@@ -159,7 +160,7 @@ public partial class MainWindow
     {
         _ = OpenServerEditor(id); var panel = PanelFor(id);
         await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
-        foreach (var credential in new[] { panel.ClusterCredentials, panel.AgentCredentials, panel.InfobaseCredentials })
+        foreach (var credential in new[] { panel.ClusterCredentials, panel.AgentCredentials })
             if (panel.AuthenticationMode.SelectedIndex == 0 && credential.Mode.SelectedIndex == 1 && credential.UserName.Text.Length > 0 && credential.Secret.Password.Length == 0)
             { panel.FocusCredential(credential); return; }
         await panel.SubmitAsync();
@@ -208,6 +209,7 @@ public partial class MainWindow
         if (ServerProfile(id) is not { } profile || writing || serverPanels.GetValueOrDefault(id)?.IsConnecting == true) return;
         if (connections.TryGetValue(id, out var runtime)) RemoveConnection(runtime);
         preferences.Connections.Remove(profile); drafts.Remove(id); serverPanels.Remove(id);
+        preferences.InfobaseAuthentication.RemoveAll(entry => entry.ConnectionId == id);
         if (ServerNode(id) is { } node) ServerRoot().Items.Remove(node);
         if (serverEditors.TryGetValue(id, out var editor)) editor.Close(true);
         if (selectedServerId == id) ServerRoot().IsSelected = true;

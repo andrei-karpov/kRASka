@@ -13,10 +13,10 @@ public sealed class ConnectionSettings
     public bool LaunchLocalRas { get; set; }
     public string AgentUser { get; set; } = "";
     public string ClusterUser { get; set; } = "";
-    public string InfobaseUser { get; set; } = "";
+    [JsonIgnore] public string InfobaseUser { get; set; } = "";
     public string ClusterAuthentication { get; set; } = "";
     public string AgentAuthentication { get; set; } = "";
-    public string InfobaseAuthentication { get; set; } = "";
+    [JsonIgnore] public string InfobaseAuthentication { get; set; } = "";
     public string AgentKey { get; set; } = "";
     public string ClusterKey { get; set; } = "";
     [JsonIgnore] public string AgentPassword { get; set; } = "";

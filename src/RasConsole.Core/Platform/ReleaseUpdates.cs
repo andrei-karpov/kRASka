@@ -7,7 +7,7 @@ namespace RasConsole.Core.Platform;
 public sealed record ReleaseUpdate(string Version, string Page, string? Download, string? FileName);
 public static class ReleaseUpdates
 {
-    private static HttpClient Client() { var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) }; client.DefaultRequestHeaders.UserAgent.ParseAdd("RasConsole/1.6"); return client; }
+    private static HttpClient Client() { var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) }; client.DefaultRequestHeaders.UserAgent.ParseAdd("kRASka/1.10"); return client; }
     public static ReleaseUpdate? Parse(string json, Version current)
     {
         using var doc = JsonDocument.Parse(json); var root = doc.RootElement;
@@ -19,7 +19,7 @@ public static class ReleaseUpdates
         foreach (var asset in root.GetProperty("assets").EnumerateArray())
         {
             var name = asset.GetProperty("name").GetString() ?? ""; var url = asset.GetProperty("browser_download_url").GetString();
-            if (name.StartsWith("RasConsole-", StringComparison.OrdinalIgnoreCase) && name.EndsWith("win-x64-net8-no-dotnet.zip", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(url, UriKind.Absolute, out var download) && download.Scheme == "https" && download.Host == "github.com" && Path.GetFileName(name) == name)
+            if ((name.StartsWith("kRASka-", StringComparison.OrdinalIgnoreCase) || name.StartsWith("RasConsole-", StringComparison.OrdinalIgnoreCase)) && name.EndsWith(OperatingSystem.IsLinux() ? "linux-x64-net8-no-dotnet.tar.gz" : "win-x64-net8-no-dotnet.zip", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(url, UriKind.Absolute, out var download) && download.Scheme == "https" && download.Host == "github.com" && Path.GetFileName(name) == name)
                 return new(tag, page, url, name);
         }
         return new(tag, page, null, null);

@@ -33,6 +33,7 @@ try
             if (Path.GetFileName(file) != "root.txt") CapabilityProvider.ParseHelp(cap, Path.GetFileNameWithoutExtension(file), File.ReadAllText(file));
         return cap;
     }
+    if (args.Contains("--credential-check")) { await CredentialTests.RunAsync(Fixture("8.3.27.2342"), Check); return; }
     foreach (var version in new[] { "8.3.24.1586", "8.3.25.1633", "8.3.27.2342" })
     {
         var cap = Fixture(version);
@@ -42,6 +43,7 @@ try
         Check(cap.OptionsFor("profile update").ContainsKey("cluster-key") == version.StartsWith("8.3.27", StringComparison.Ordinal), version + " key authentication capabilities");
     }
     Check(!Fixture("8.3.24.1586").Supports("service-setting list") && Fixture("8.3.27.2342").Supports("service-setting list"), "version-specific sections");
+    Check(!Fixture("8.3.27.2342").OptionsFor("infobase update")["external-session-manager-required"].Required && new OptionSpec("name", "<name>", "(обязательный) имя").Required, "required value in description does not make an optional RAC parameter mandatory");
     var future = new PlatformCapabilities { Version = "8.5.99.1000" }; CapabilityProvider.ParseHelp(future, "future", "Commands:\n    list\n        read future records\n    update\n        --new-feature=yes|no\n            future feature\n");
     Check(future.Supports("future update") && future.OptionsFor("future update").ContainsKey("new-feature"), "synthetic future capability has no version ceiling (not a vendor runtime test)");
     var parsed = RacOutput.Parse(File.ReadAllText(Path.Combine(root, "tests", "Fixtures", "rac-help", "profile-output-tricky.txt")));
@@ -87,6 +89,7 @@ try
         RecordSearch.Apply(special, value); Check(special.DefaultView.Count == 1, "literal search: " + value);
     }
     await OperatorTests.RunAsync(root, Fixture("8.3.27.2342"), Check);
+    await CredentialTests.RunAsync(Fixture("8.3.27.2342"), Check);
     if (args.Contains("--admin-integration"))
     {
         var st = new ConnectionSettings { RacPath = "C:\\Program Files\\1cv8\\8.3.27.2342\\bin\\rac.exe", Endpoint = "127.0.0.1:2545" }; var tr = new RacTransport(st); var cap = await CapabilityProvider.DiscoverAsync(tr); var svc = new AdministrationService(tr, cap, st);

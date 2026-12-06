@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="kRASka">
+  <g fill="none" stroke="#F5AD70" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="30" d="M38 40v176m4-88L122 40m-80 88 80 88"/>
+    <path stroke-width="13" d="M79 128h89m-63-29h29q15 0 15-15V57h19m-63 100h29q15 0 15 15v27h19"/>
+  </g>
+  <g fill="#D9763B">
+    <rect x="165" y="34" width="64" height="46" rx="11"/>
+    <rect x="165" y="105" width="64" height="46" rx="11"/>
+    <rect x="165" y="176" width="64" height="46" rx="11"/>
+  </g>
+  <g fill="#F5AD70"><circle cx="180" cy="57" r="4"/><circle cx="180" cy="128" r="4"/><circle cx="180" cy="199" r="4"/></g>
+</svg>

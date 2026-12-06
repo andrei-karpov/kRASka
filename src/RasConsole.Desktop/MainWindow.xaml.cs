@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private bool writing;
     private bool connecting => ConnectionPane.IsConnecting;
     private bool refreshing;
+    private CredentialVault credentialVault = null!;
     private readonly CancellationTokenSource lifetime = new();
     public DialogHost Dialogs { get; }
     internal IFileDialogs FileDialogs { get; set; } = new WindowsFileDialogs();
@@ -55,6 +56,9 @@ public partial class MainWindow : Window
         App.SetTheme(settings.Theme);
         ConnectionPane.Configure(settings);
         InitializeOperatorWorkspace();
+        credentialVault = new(preferences);
+        var credentialWarnings = credentialVault.RestoreAsync().GetAwaiter().GetResult();
+        if (credentialWarnings.Count > 0) Status.Text = string.Join(" ", credentialWarnings.Distinct());
         InitializeServerConnections();
         notificationTimer.Tick += (_, _) => { Notification.Visibility = Visibility.Collapsed; notificationTimer.Stop(); };
         PreviewKeyDown += async (_, e) => { if (e.Key == Key.F5 && !Dialogs.HasDialogs) { e.Handled = true; await Refresh(); } };
@@ -68,7 +72,7 @@ public partial class MainWindow : Window
         Closing += (_, e) =>
         {
             if (writing || Dialogs.HasBusyDialog) { Notify("Дождитесь окончания записи перед закрытием.", true); e.Cancel = true; return; }
-            SaveGridPreferences(); SavePreferences().GetAwaiter().GetResult(); workspaceClosing = true; lifetime.Cancel(); operationCancellation?.Cancel(); foreach (var panel in serverPanels.Values) panel.Cancel(); foreach (var pending in pendingHosts.Concat(connectingHosts.Values).Distinct()) pending.Dispose(); foreach (var pending in pendingComs) pending.Dispose(); reading?.Cancel(); Dialogs.CloseAll(); notificationTimer.Stop(); operatorTimer.Stop(); DisposeConnections();
+            SaveGridPreferences(); SavePreferences().GetAwaiter().GetResult(); workspaceClosing = true; lifetime.Cancel(); operationCancellation?.Cancel(); foreach (var panel in serverPanels.Values) panel.Cancel(); foreach (var pending in pendingHosts.Concat(connectingHosts.Values).Distinct()) pending.Dispose(); foreach (var pending in pendingComs) pending.Dispose(); reading?.Cancel(); Dialogs.CloseAll(); notificationTimer.Stop(); operatorTimer.Stop(); DisposeConnections(); credentialVault.Dispose();
         };
 #if DEBUG
         Loaded += async (_, _) =>
@@ -102,6 +106,7 @@ public partial class MainWindow : Window
     {
         if (!append) { DisposeConnections(); Navigation.Items.Clear(); host = new(); windowsTransport = null; }
         var key = serverId ?? Guid.NewGuid().ToString("N"); var ownedHost = serverHost ?? new RasHost();
+        service.InfobaseAuthentication = context => context.Cluster is { } cluster && context.Infobase is { } database ? credentialVault.Find(key, cluster, database) : null;
         if (ServerProfile(key) is null) { var draft = new ConnectionBookmark { Id = key, Name = ConnectionTitle(service.Settings), Settings = service.Settings.Clone() }; drafts[key] = draft; RegisterPanel(draft); }
         var hostName = ServerProfile(key)!.Name;
         var root = ServerRoot(); var agent = ServerNode(key) ?? Node(hostName, new(Sections.Clusters, new(), Container: true, Caption: hostName), "server");
@@ -345,12 +350,15 @@ public partial class MainWindow : Window
         if (admin is null || current is null || writing || connecting || refreshing || !create && Records.SelectedItems.Count > 1) return; var nav = current; var service = admin; var selected = create ? null : Selected(); if (!create && selected is null) return;
         try
         {
-            var original = selected is null ? null : await service.ReadAsync(nav.Section, nav.Context, selected);
+            var databaseEditor = !create && nav.Section == Sections.Infobases && !service.Settings.UseWindowsAuthentication;
+            var original = selected is null ? null : databaseEditor ? selected : await service.ReadAsync(nav.Section, nav.Context, selected);
             var command = create ? nav.Section.CreateCommand : nav.Section.UpdateCommand;
             if (command is null) { await new TextDialog(this, "Свойства: " + original!.DisplayName, string.Join("\n", original.Select(x => Ui.Label(x.Key) + ": " + x.Value))).ShowAsync(); return; }
             var options = service.Capabilities.OptionsFor(command).Values;
             var excluded = AuthExcluded(nav.Context); var editor = new EditorDialog(this, create ? "Создать: " + nav.Section.Title : "Свойства: " + original!.DisplayName, options, original, nav.Section.Key, async fields =>
             { writing = true; UpdateButtons(); SetBusy(true, "Запись объекта…"); try { await service.SaveAsync(nav.Section, nav.Context, original, fields); } finally { writing = false; SetBusy(false); UpdateButtons(); } }, excluded, fields => service.PreviewSave(nav.Section, nav.Context, original, fields), CommandVariables(nav.Context));
+            if (databaseEditor && activeConnection is { } connection)
+                AttachInfobaseAuthentication(editor, connection.Id, service, nav.Context, original!, loaded => original = loaded);
             if (nav.Section == Sections.Profiles && !create && profiles is { } profileService)
             {
                 var name = original!.Get("name");
@@ -447,7 +455,7 @@ public partial class MainWindow : Window
     {
         var title = admin is null ? "Совместимость" : admin.Capabilities.Version + " — возможности";
         var text = admin is null
-            ? "Выберите rac.exe и подключитесь в панели главного окна. RAS должен соответствовать версии кластера.\n\nВерсии 8.5+ можно выбрать вручную; для них ещё нужна проверка на реальном сервере."
+            ? "Выберите RAC в настройках сервера. RAS должен соответствовать версии кластера.\n\nДоступные команды и поля определяются по справке выбранного RAC, включая ветки 8.5 и более новые."
             : string.Join("\n\n", admin.Capabilities.Help.Where(x => x.Key == "COM").Select(x => x.Value)) + "\n\n" + string.Join("\n", admin.Capabilities.Commands.Values.Where(c => c.Path.Contains(' ')).Select(c => c.Path + "  —  " + c.Description + "\n   " + string.Join(", ", admin.Capabilities.OptionsFor(c.Path).Keys.Select(x => "--" + x))));
         await new TextDialog(this, title, text).ShowAsync();
     }

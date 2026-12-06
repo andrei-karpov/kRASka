@@ -168,12 +168,12 @@ public partial class MainWindow
     private async void Updates_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new FormDialog(this, "Обновления приложения", "Закрыть") { Height = 480 };
-        var repository = Ui.Field(dialog.Body, "GitHub-репозиторий выпусков · владелец/репозиторий", preferences.UpdateRepository);
+        var repository = Ui.Field(dialog.Body, "GitHub-репозиторий выпусков · владелец/репозиторий", string.IsNullOrEmpty(preferences.UpdateRepository) ? "andrei-karpov/kRASka" : preferences.UpdateRepository);
         var message = Ui.Text("Текущая версия: " + Assembly.GetExecutingAssembly().GetName().Version + ". Источник выпусков задаётся владельцем приложения. Проверка выполняется по кнопке."); dialog.Body.Children.Add(message);
         ReleaseUpdate? release = null;
         var download = Ui.Button("Скачать архив…", async (_, _) =>
         {
-            if (release?.Download is null || FileDialogs.Pick(this, new(true, ".zip", release.FileName ?? "RasConsole-update.zip")) is not { } path) return;
+            if (release?.Download is null || FileDialogs.Pick(this, new(true, ".zip", release.FileName ?? "kRASka-update.zip")) is not { } path) return;
             dialog.IsBusy = true; dialog.Actions.IsEnabled = false;
             try { await ReleaseUpdates.DownloadAsync(release, path); message.Text = "Сохранено: " + path + ". Закройте приложение и распакуйте архив в его папку. Настройки workspace.json/settings.json сохранятся."; } catch (Exception ex) { dialog.Error.Text = ex.Message; } finally { dialog.IsBusy = false; dialog.Actions.IsEnabled = true; }
         }); download.IsEnabled = false; dialog.Body.Children.Add(download);

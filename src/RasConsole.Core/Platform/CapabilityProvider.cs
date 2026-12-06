@@ -5,7 +5,7 @@ namespace RasConsole.Core.Platform;
 
 public sealed record OptionSpec(string Name, string Syntax, string Description)
 {
-    public bool Required => Description.Contains("обязательн", StringComparison.OrdinalIgnoreCase) || Description.Contains("required", StringComparison.OrdinalIgnoreCase);
+    public bool Required => Regex.IsMatch(Description, @"^\s*(?:\(\s*(?:обязательн(?:ый|ая|ое)|required)\s*\)|required\b)", RegexOptions.IgnoreCase);
     public bool IsFlag => Syntax.Length == 0;
     public bool Secret => Name.Contains("pwd", StringComparison.OrdinalIgnoreCase) || Name.Contains("password", StringComparison.OrdinalIgnoreCase) && !Name.Contains("auth", StringComparison.OrdinalIgnoreCase);
     public string[] Choices

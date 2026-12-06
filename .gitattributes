@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.png -text
+*.ico -text
+*.sh text eol=lf

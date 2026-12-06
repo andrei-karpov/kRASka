@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/RasConsole.Core/RasConsole.Core.csproj" />
     <Project Path="src/RasConsole.Desktop/RasConsole.Desktop.csproj" />
+    <Project Path="src/Kraska.Linux/Kraska.Linux.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/RasConsole.Tests/RasConsole.Tests.csproj" />
