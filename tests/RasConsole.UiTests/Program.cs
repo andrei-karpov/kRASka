@@ -25,7 +25,8 @@ internal static class Program
         {
             try
             {
-                if (args.Contains("--server-native-only"))
+                if (args.Contains("--infobase-auth-only")) await InfobaseAuthUiChecks.RunAsync(Path.GetFullPath(args[0]), (ok, name) => { if (!ok) throw new Exception("FAILED: " + name); Console.WriteLine("PASS " + name); });
+                else if (args.Contains("--server-native-only"))
                 {
                     var root = Path.GetFullPath(args[0]); var checks = new List<string>();
                     await NativeServerConnectionChecks.RunAsync(root, @"C:\Program Files\1cv8\8.3.27.2342\bin\rac.exe", (ok, name) => { if (!ok) throw new Exception("FAILED: " + name); checks.Add(name); Console.WriteLine("PASS " + name); });

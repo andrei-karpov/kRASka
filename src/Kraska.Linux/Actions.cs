@@ -24,7 +24,7 @@ public sealed partial class MainWindow
         var preview = Ui.Input(); preview.IsReadOnly = true; preview.AcceptsReturn = true; preview.MinHeight = 80;
         editor.Children.Add(new Expander { Header = "Команда RAC", Content = new StackPanel { Children = { Ui.Button("Показать", () => { try { preview.Text = service.PreviewSave(section, context, original, editor.Values()); } catch (Exception ex) { preview.Text = ex.Message; } return Task.CompletedTask; }), preview } } });
         if (command is null) { editor.IsEnabled = false; panel.Children.Insert(0, Ui.Text(JsonSerializer.Serialize(original, new JsonSerializerOptions { WriteIndented = true }))); }
-        string? confirmation = null; Button submit = null!;
+        string? confirmation = null; Button submit = null!; Func<Task>? saveAuthentication = null;
         submit = Ui.Button("Сохранить", async () =>
         {
             if (writing) return;
@@ -34,6 +34,7 @@ public sealed partial class MainWindow
                 var fingerprint = JsonSerializer.Serialize(values);
                 if (confirmation != fingerprint) { feedback.Text = (physical ? "Будет создана физическая база СУБД. " : "") + service.PreviewSave(section, context, original, values) + "\nПовторное нажатие «Применить» выполнит запись."; confirmation = fingerprint; return; }
                 writing = true; panel.IsEnabled = submit.IsEnabled = false;
+                if (saveAuthentication is not null) await saveAuthentication();
                 if (physical) await service.CreatePhysicalInfobaseAsync(context, values); else await service.SaveAsync(section, context, original, values);
                 writing = false; HideCard(true); await Refresh();
             }
@@ -47,6 +48,7 @@ public sealed partial class MainWindow
             var id = original!.Get("infobase"); var saved = vault.Find(node.ServerId, context.Cluster!, id);
             var credentials = new CredentialFields(this, "Администратор информационной базы", saved?.UserName ?? "", saved?.Password ?? "", allowKey: false);
             var persist = new CheckBox { Content = "Сохранять пароли", IsChecked = saved?.SavePasswords == true };
+            saveAuthentication = async () => { var value = credentials.Read(); await vault.SaveBaseAsync(node.ServerId, context.Cluster!, id, value.User, value.Password, persist.IsChecked == true); await SavePreferences(); };
             var authStatus = Ui.Text("", true); var properties = new TabItem { Header = "Свойства", Content = editor, IsEnabled = false }; var auth = new TabItem { Header = "Авторизация" };
             var tabs = new TabControl { ItemsSource = new[] { properties, auth }, SelectedItem = auth };
             submit.IsEnabled = false; Button read = null!;
@@ -55,7 +57,7 @@ public sealed partial class MainWindow
                 read.IsEnabled = credentials.IsEnabled = persist.IsEnabled = false; authStatus.Text = "Чтение свойств…";
                 try
                 {
-                    if (apply) { var value = credentials.Read(); await vault.SaveBaseAsync(node.ServerId, context.Cluster!, id, value.User, value.Password, persist.IsChecked == true); await SavePreferences(); }
+                    if (apply) await saveAuthentication();
                     original = await service.ReadAsync(section, context, original!); editor.Reload(original); properties.IsEnabled = true; submit.IsEnabled = true; tabs.SelectedItem = properties; authStatus.Text = "Свойства прочитаны";
                 }
                 catch (Exception ex) { properties.IsEnabled = submit.IsEnabled = false; tabs.SelectedItem = auth; authStatus.Text = ex.Message; }

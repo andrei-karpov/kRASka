@@ -29,14 +29,17 @@ internal static class InfobaseAuthUiChecks
         check(transport.Password == "base-demo-private" && editor.Submit.IsEnabled && editor.Error.Text.Length == 0, "infobase authentication reaches RAC and enables properties after successful read");
         var json = await File.ReadAllTextAsync(Path.Combine(state, "workspace.json")); check(!json.Contains("base-demo-private", StringComparison.Ordinal) && json.Contains("dpapi1:", StringComparison.Ordinal), "infobase settings card persists only encrypted opt-in password");
         Program.Render(main, Path.Combine(root, "artifacts", "ui", "infobase-auth-dark.png"), 1100, 760);
-        editor.Close(); await showing; main.Close();
         var restored = new MainWindow(state); var restoredVault = (CredentialVault)typeof(MainWindow).GetField("credentialVault", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(restored)!;
         check(restoredVault.Find("connection", ConsoleFixture.ClusterId, selected.Get("infobase"))?.Password == "base-demo-private", "reopened desktop restores the password for the exact infobase"); restored.Close();
+        persist.IsChecked = false; editor.Submit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (await Task.WhenAny(showing, Task.Delay(3000)) != showing) throw new Exception("Infobase save failed: " + editor.Error.Text);
+        await showing;
+        var cleared = await File.ReadAllTextAsync(Path.Combine(state, "workspace.json")); check(!cleared.Contains("dpapi1:", StringComparison.Ordinal) && vault.Find("connection", ConsoleFixture.ClusterId, selected.Get("infobase"))?.Password == "base-demo-private", "common properties save honors unchecked password flag and keeps the session credential"); main.Close();
     }
     private sealed class AuthTransport : IRacTransport
     {
         public string Password = "";
         public Task<string> ExecuteAsync(IReadOnlyList<string> command, IReadOnlyDictionary<string, string>? options = null, CancellationToken cancellationToken = default)
-        { Password = options?.GetValueOrDefault("infobase-pwd") ?? ""; if (Password != "base-demo-private") throw new RacException("Ошибка авторизации информационной базы"); return Task.FromResult("infobase : 21111111-2222-3333-4444-555555555555\nname : Защищённая база\ndescr : Свойства прочитаны\n"); }
+        { Password = options?.GetValueOrDefault("infobase-pwd") ?? ""; if (Password != "base-demo-private") throw new RacException("Ошибка авторизации информационной базы"); return Task.FromResult("infobase".PadRight(28) + ": 21111111-2222-3333-4444-555555555555\n" + "name".PadRight(28) + ": Защищённая база\n" + "descr".PadRight(28) + ": Свойства прочитаны\n"); }
     }
 }

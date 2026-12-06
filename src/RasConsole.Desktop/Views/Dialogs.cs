@@ -29,6 +29,7 @@ public static class Ui
 }
 public sealed class EditorDialog : FormDialog
 {
+    internal Func<Task>? BeforeSave { get; set; }
     private sealed record Entry(OptionSpec Spec, CheckBox Include, Control Input, string Original);
     private readonly List<Entry> entries = [];
     private bool saving;
@@ -109,7 +110,7 @@ public sealed class EditorDialog : FormDialog
             try { values = Values(); }
             catch (Exception ex) { Error.Text = ex.Message; return; }
             Submit.IsEnabled = false; saving = true; IsBusy = true; Actions.IsEnabled = false; Body.IsEnabled = false;
-            try { await save(values); saving = false; IsBusy = false; Close(true); }
+            try { if (BeforeSave is not null) await BeforeSave(); await save(values); saving = false; IsBusy = false; Close(true); }
             catch (OperationCanceledException) { Submit.IsEnabled = true; Error.Text = ""; }
             catch (Exception ex) { Error.Text = ex.Message + "\nВведённые значения сохранены в карточке. Перед повторной записью закройте её и перечитайте объект."; }
             finally { saving = false; IsBusy = false; Actions.IsEnabled = true; Body.IsEnabled = true; }

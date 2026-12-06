@@ -16,6 +16,13 @@ public partial class MainWindow
         var fields = new CredentialFields { Purpose = "Администратор информационной базы" };
         fields.Configure(saved?.UserName ?? "", saved?.Password ?? "", allowKey: false, showPasswordByDefault: true);
         var savePasswords = new CheckBox { Content = "Сохранять пароли", IsChecked = saved?.SavePasswords == true, Margin = new(0, 12, 0, 8), ToolTip = "Сохранить зашифрованный пароль только для этой базы и текущей учётной записи ОС" };
+        async Task SaveAuthentication()
+        {
+            var value = fields.Read();
+            await credentialVault.SaveBaseAsync(connectionId, cluster, database, value.User, value.Password, savePasswords.IsChecked == true);
+            await SavePreferences(true);
+        }
+        editor.BeforeSave = SaveAuthentication;
         var authBody = new StackPanel(); authBody.Children.Add(fields); authBody.Children.Add(savePasswords);
         authBody.Children.Add(Ui.Text("Учётные данные применяются только к этой информационной базе. Параметры СУБД задаются в свойствах отдельно.", 12, true));
         var propertiesBody = new StackPanel();
@@ -33,9 +40,7 @@ public partial class MainWindow
             {
                 if (applyCredentials)
                 {
-                    var value = fields.Read();
-                    await credentialVault.SaveBaseAsync(connectionId, cluster, database, value.User, value.Password, savePasswords.IsChecked == true);
-                    await SavePreferences();
+                    await SaveAuthentication();
                 }
                 var record = await service.ReadAsync(Sections.Infobases, context with { Infobase = database }, selected);
                 loaded(record); editor.ReloadValues(record); propertiesBody.Visibility = Visibility.Visible; propertiesTab.IsSelected = true; editor.Submit.IsEnabled = true;
