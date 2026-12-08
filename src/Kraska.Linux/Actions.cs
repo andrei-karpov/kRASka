@@ -16,58 +16,67 @@ public sealed partial class MainWindow
         if (Service is not { } service || current?.Section is not { } section) return;
         var node = current; var context = node.Context; RacRecord? original = creating ? null : Selected(); if (!creating && original is null) return;
         var database = section == Sections.Infobases && original is not null;
-        if (original is not null && !database) original = await service.ReadAsync(section, context, original);
         var command = creating ? section.CreateCommand : section.UpdateCommand;
-        IEnumerable<RasConsole.Core.Platform.OptionSpec> options = command is not null ? service.Capabilities.OptionsFor(command).Values : [];
-        var editor = new RecordEditor(options, original, section.Key, preferences.Variables, context);
-        var feedback = Ui.Text("", true); var panel = new StackPanel { Children = { editor, feedback } };
+        var options = command is not null ? service.Capabilities.OptionsFor(command).Values.AsEnumerable() : PropertySchema.ReadOnly(original!);
+        var editor = new RecordEditor(options, original, section.Key, preferences.Variables, context, readOnly: command is null, kind: section.ListCommand.StartsWith("profile acl ") ? "acl" : section.Mode);
+        var feedback = Ui.Text("", true); var panel = new StackPanel { Spacing = 12 };
+        var content = new Grid(); content.Children.Add(editor); panel.Children.Add(content);
+        var waiting = new StackPanel { Spacing = 12, Margin = new(0, 16), IsVisible = false };
+        var progress = new ProgressBar { IsIndeterminate = true, Width = 160, Height = 4, HorizontalAlignment = HorizontalAlignment.Center };
+        var loadingText = Ui.Text("Чтение свойств…"); loadingText.HorizontalAlignment = HorizontalAlignment.Center; waiting.Children.Add(progress); waiting.Children.Add(loadingText); panel.Children.Add(waiting); panel.Children.Add(feedback);
         var preview = Ui.Input(); preview.IsReadOnly = true; preview.AcceptsReturn = true; preview.MinHeight = 80;
-        editor.Children.Add(new Expander { Header = "Команда RAC", Content = new StackPanel { Children = { Ui.Button("Показать", () => { try { preview.Text = service.PreviewSave(section, context, original, editor.Values()); } catch (Exception ex) { preview.Text = ex.Message; } return Task.CompletedTask; }), preview } } });
-        if (command is null) { editor.IsEnabled = false; panel.Children.Insert(0, Ui.Text(JsonSerializer.Serialize(original, new JsonSerializerOptions { WriteIndented = true }))); }
-        string? confirmation = null; Button submit = null!; Func<Task>? saveAuthentication = null;
-        submit = Ui.Button("Сохранить", async () =>
+        if (command is not null) editor.Children.Add(new Expander { Header = "Команда RAC", Content = new StackPanel { Children = { Ui.Button("Показать", () => { try { preview.Text = service.PreviewSave(section, context, original, editor.Values()); } catch (Exception ex) { preview.Text = ex.Message; } return Task.CompletedTask; }), preview } } });
+        using var lifetime = new CancellationTokenSource(); void CancelRead() => lifetime.Cancel(); CardClosed += CancelRead;
+        bool loading = false; Task running = Task.CompletedTask; string? confirmation = null; Func<Task>? saveAuthentication = null;
+        TabControl? tabs = null; TabItem? properties = null, auth = null; CredentialFields? credentials = null; CheckBox? persist = null; Button read = null!, submit = null!;
+        void Busy(bool value, string text = "Чтение свойств…") { content.IsEnabled = !value; content.Opacity = value ? .25 : 1; waiting.IsVisible = value; loadingText.Text = text; if (value) submit.IsEnabled = false; }
+        async Task Load(bool apply)
         {
-            if (writing) return;
+            if (loading || lifetime.IsCancellationRequested) return; loading = true; read.IsEnabled = false; feedback.Text = ""; Busy(true); await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { }, Avalonia.Threading.DispatcherPriority.Background);
             try
             {
-                var values = editor.Values();
-                var fingerprint = JsonSerializer.Serialize(values);
-                if (confirmation != fingerprint) { feedback.Text = (physical ? "Будет создана физическая база СУБД. " : "") + service.PreviewSave(section, context, original, values) + "\nПовторное нажатие «Применить» выполнит запись."; confirmation = fingerprint; return; }
-                writing = true; panel.IsEnabled = submit.IsEnabled = false;
+                if (apply && saveAuthentication is not null) await saveAuthentication();
+                original = await service.ReadAsync(section, context, original!, lifetime.Token); lifetime.Token.ThrowIfCancellationRequested();
+                if(command is null) { editor=new RecordEditor(PropertySchema.ReadOnly(original),original,section.Key,preferences.Variables,context,readOnly:true,kind:section.Mode);content.Children.Clear();content.Children.Add(editor); } else editor.Reload(original);
+                submit.IsEnabled = command is not null; if (properties is not null) { properties.IsEnabled = true; tabs!.SelectedItem = properties; } node.Restrictions?.Load(original); read.IsVisible = database;
+            }
+            catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+            catch (Exception ex) { feedback.Text = ex.Message; read.IsVisible = true; if (auth is not null) { properties!.IsEnabled = false; tabs!.SelectedItem = auth; } }
+            finally { loading = false; read.IsEnabled = true; Busy(false); }
+        }
+        Task StartRead(bool apply) { running = Load(apply); return running; }
+        read = Ui.Button(database ? "Прочитать свойства" : "Повторить чтение", () => StartRead(database)); read.IsVisible = database;
+        submit = Ui.Button("Применить", async () =>
+        {
+            if (writing || loading) return;
+            try
+            {
+                var values = editor.Values(); var fingerprint = JsonSerializer.Serialize(values);
+                if (physical && confirmation != fingerprint) { feedback.Text = "Будет создана физическая база СУБД. Повторное нажатие «Применить» выполнит запись."; confirmation = fingerprint; return; }
+                writing = true; Busy(true, "Сохранение изменений…"); read.IsEnabled = false;
                 if (saveAuthentication is not null) await saveAuthentication();
                 if (physical) await service.CreatePhysicalInfobaseAsync(context, values); else await service.SaveAsync(section, context, original, values);
                 writing = false; HideCard(true); await Refresh();
             }
-            catch (Exception ex) { feedback.Text = ex.Message; confirmation = null; }
-            finally { writing = false; panel.IsEnabled = submit.IsEnabled = true; }
+            catch (Exception ex) { feedback.Text = ex.Message + "\nПеред повторной записью перечитайте свойства объекта."; confirmation = null; read.IsVisible = !creating; }
+            finally { writing = false; read.IsEnabled = true; Busy(false); }
         });
-        submit.Content = "Применить"; submit.IsVisible = command is not null;
+        submit.IsVisible = command is not null; submit.IsEnabled = creating;
         if (database)
         {
-            panel.Children.Remove(editor);
             var id = original!.Get("infobase"); var saved = vault.Find(node.ServerId, context.Cluster!, id);
-            var credentials = new CredentialFields(this, "Администратор информационной базы", saved?.UserName ?? "", saved?.Password ?? "", allowKey: false);
-            var persist = new CheckBox { Content = "Сохранять пароли", IsChecked = saved?.SavePasswords == true };
+            credentials = new CredentialFields(this, "Администратор информационной базы", saved?.UserName ?? "", saved?.Password ?? "", allowKey: false);
+            persist = new CheckBox { Content = "Сохранять пароли", IsChecked = saved?.SavePasswords == true };
             saveAuthentication = async () => { var value = credentials.Read(); await vault.SaveBaseAsync(node.ServerId, context.Cluster!, id, value.User, value.Password, persist.IsChecked == true); await SavePreferences(); };
-            var authStatus = Ui.Text("", true); var properties = new TabItem { Header = "Свойства", Content = editor, IsEnabled = false }; var auth = new TabItem { Header = "Авторизация" };
-            var tabs = new TabControl { ItemsSource = new[] { properties, auth }, SelectedItem = auth };
-            submit.IsEnabled = false; Button read = null!;
-            async Task Load(bool apply)
-            {
-                read.IsEnabled = credentials.IsEnabled = persist.IsEnabled = false; authStatus.Text = "Чтение свойств…";
-                try
-                {
-                    if (apply) await saveAuthentication();
-                    original = await service.ReadAsync(section, context, original!); editor.Reload(original); properties.IsEnabled = true; submit.IsEnabled = true; tabs.SelectedItem = properties; authStatus.Text = "Свойства прочитаны";
-                }
-                catch (Exception ex) { properties.IsEnabled = submit.IsEnabled = false; tabs.SelectedItem = auth; authStatus.Text = ex.Message; }
-                finally { read.IsEnabled = credentials.IsEnabled = persist.IsEnabled = true; }
-            }
-            read = Ui.Button("Прочитать свойства", async () => await Load(true));
-            auth.Content = new StackPanel { Spacing = 12, Children = { credentials, persist, read, authStatus } }; panel.Children.Clear(); panel.Children.Add(tabs); panel.Children.Add(feedback);
-            var show = ShowCard("Информационная база: " + original.DisplayName, panel, submit); await Load(false); await show;
+            properties = new TabItem { Header = "Свойства", Content = editor, IsEnabled = false }; auth = new TabItem { Header = "Авторизация", Content = new StackPanel { Spacing = 12, Children = { credentials, persist, read } } };
+            content.Children.Clear(); tabs = new TabControl { ItemsSource = new[] { properties, auth }, SelectedItem = auth }; content.Children.Add(tabs);
         }
-        else await ShowCard((creating ? physical ? "Создать физическую базу" : "Создать" : "Свойства") + " · " + section.Title, panel, submit);
+        try
+        {
+            var shown = database ? ShowCard("Информационная база: " + original!.DisplayName, panel, submit) : ShowCard((creating ? physical ? "Создать физическую базу" : "Создать" : "Свойства") + " · " + section.Title, panel, read, submit);
+            if (!creating) _ = StartRead(false); await shown; lifetime.Cancel(); await running;
+        }
+        finally { CardClosed -= CancelRead; }
     }
     private IReadOnlyList<RacRecord> SelectedRows() => current?.Record is { } record ? [record] : grid.SelectedItems.OfType<RacRecord>().ToArray();
     private async Task DeleteRecords()

@@ -17,7 +17,7 @@ namespace RasConsole.Desktop;
 
 public partial class MainWindow : Window
 {
-    private sealed record Nav(SectionSpec Section, AdminContext Context, RacRecord? Object = null, bool Container = false, string? Caption = null);
+    private sealed record Nav(SectionSpec Section, AdminContext Context, RacRecord? Object = null, bool Container = false, string? Caption = null, InfobaseStatus? Restrictions = null);
     private readonly Dictionary<string, TreeViewItem> childTargets = new(StringComparer.Ordinal);
     private bool showingChildren;
     private ConnectionSettings settings = new();
@@ -126,7 +126,8 @@ public partial class MainWindow : Window
     private TreeViewItem ObjectNode(SectionSpec section, AdminContext ctx, RacRecord record, AdministrationService? owner = null)
     {
         owner ??= admin!;
-        var item = Node(record.DisplayName, new(section, ctx, record));
+        var item = Node(record.DisplayName, new(section, ctx, record, Restrictions: section == Sections.Infobases ? new() : null));
+        if (((Nav)item.Tag).Restrictions is { } restrictions) item.Header = ConsolePresentation.InfobaseHeader(record.DisplayName, restrictions);
         if (section == Sections.Clusters)
         {
             var childCtx = new AdminContext(Cluster: record.Get("cluster"));
@@ -170,7 +171,7 @@ public partial class MainWindow : Window
         var existing = folder.Items.OfType<TreeViewItem>().Where(n => n.Tag is Nav { Object: not null }).ToDictionary(n => ((Nav)n.Tag).Object!.Get(section.Key));
         foreach (var child in folder.Items.OfType<TreeViewItem>().ToArray()) if (child.Tag is not Nav { Object: not null } nav || !data.Any(r => r.Get(section.Key) == nav.Object!.Get(section.Key))) folder.Items.Remove(child);
         foreach (var record in data)
-            if (existing.TryGetValue(record.Get(section.Key), out var node)) { node.Tag = ((Nav)node.Tag) with { Object = record }; node.Header = ConsolePresentation.TreeHeader(record.DisplayName, ConsolePresentation.Kind(section)); }
+            if (existing.TryGetValue(record.Get(section.Key), out var node)) { node.Tag = ((Nav)node.Tag) with { Object = record }; node.Header = ((Nav)node.Tag).Restrictions is { } state ? ConsolePresentation.InfobaseHeader(record.DisplayName, state) : ConsolePresentation.TreeHeader(record.DisplayName, ConsolePresentation.Kind(section)); }
             else folder.Items.Add(ObjectNode(section, ctx, record, owner));
     }
     private async void Navigation_Selected(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -193,6 +194,13 @@ public partial class MainWindow : Window
         UpdateButtons(); SetBusy(true, "Чтение «" + nav.Section.Title + "»…");
         try
         {
+            if (service is not null && nav.Object is not null && nav.Restrictions is { } restrictions)
+            {
+                restrictions.BeginRead();
+                try { var info = await service.ReadAsync(nav.Section, nav.Context, nav.Object, token); if (request != generation) { if (!ReferenceEquals(current?.Restrictions,restrictions)) restrictions.Unavailable(); return; } restrictions.Load(info); }
+                catch (OperationCanceledException) { if (request == generation || !ReferenceEquals(current?.Restrictions,restrictions)) restrictions.Unavailable(); throw; }
+                catch { restrictions.Unavailable(); }
+            }
             IReadOnlyList<RacRecord> data;
             var targets = new Dictionary<string, TreeViewItem>(StringComparer.Ordinal); var children = false;
             if ((nav.Container || nav.Object is not null) && Navigation.SelectedItem is TreeViewItem selectedNode && selectedNode.Items.OfType<TreeViewItem>().Any(n => n.Tag is Nav))
@@ -350,13 +358,13 @@ public partial class MainWindow : Window
         if (admin is null || current is null || writing || connecting || refreshing || !create && Records.SelectedItems.Count > 1) return; var nav = current; var service = admin; var selected = create ? null : Selected(); if (!create && selected is null) return;
         try
         {
-            var databaseEditor = !create && nav.Section == Sections.Infobases && !service.Settings.UseWindowsAuthentication;
-            var original = selected is null ? null : databaseEditor ? selected : await service.ReadAsync(nav.Section, nav.Context, selected);
+            var databaseEditor = !create && nav.Section == Sections.Infobases;
+            var original = selected;
             var command = create ? nav.Section.CreateCommand : nav.Section.UpdateCommand;
-            if (command is null) { await new TextDialog(this, "Свойства: " + original!.DisplayName, string.Join("\n", original.Select(x => Ui.Label(x.Key) + ": " + x.Value))).ShowAsync(); return; }
+            if (command is null) { await ReadOnlyProperties(service, nav.Section, nav.Context, original!); return; }
             var options = service.Capabilities.OptionsFor(command).Values;
             var excluded = AuthExcluded(nav.Context); var editor = new EditorDialog(this, create ? "Создать: " + nav.Section.Title : "Свойства: " + original!.DisplayName, options, original, nav.Section.Key, async fields =>
-            { writing = true; UpdateButtons(); SetBusy(true, "Запись объекта…"); try { await service.SaveAsync(nav.Section, nav.Context, original, fields); } finally { writing = false; SetBusy(false); UpdateButtons(); } }, excluded, fields => service.PreviewSave(nav.Section, nav.Context, original, fields), CommandVariables(nav.Context));
+            { writing = true; UpdateButtons(); SetBusy(true, "Запись объекта…"); try { await service.SaveAsync(nav.Section, nav.Context, original, fields); } finally { writing = false; SetBusy(false); UpdateButtons(); } }, excluded, fields => service.PreviewSave(nav.Section, nav.Context, original, fields), CommandVariables(nav.Context), nav.Section.ListCommand.Contains(" acl ", StringComparison.Ordinal) ? "acl" : nav.Section.Mode);
             if (databaseEditor && activeConnection is { } connection)
                 AttachInfobaseAuthentication(editor, connection.Id, service, nav.Context, original!, loaded => original = loaded);
             if (nav.Section == Sections.Profiles && !create && profiles is { } profileService)
@@ -368,12 +376,12 @@ public partial class MainWindow : Window
                 buttons.Children.Add(Ui.Button("Загрузить из JSON…", async (_, _) => { if (await ImportProfile(profileService, nav.Context, name)) { editor.Close(); await Refresh(); } }));
                 transfer.Content = buttons; editor.Body.Children.Add(transfer);
             }
-            if (await editor.ShowAsync())
+            if (await (create || databaseEditor ? editor.ShowAsync() : ShowObjectProperties(editor, service, nav.Section, nav.Context, original!, loaded => { original = loaded; editor.ReloadValues(loaded); })))
             {
                 if (nav.Object is not null && Navigation.SelectedItem is TreeViewItem node)
                 {
                     var updated = await service.ReadAsync(nav.Section, nav.Context, original!);
-                    current = nav with { Object = updated }; node.Tag = current; node.Header = ConsolePresentation.TreeHeader(updated.DisplayName, ConsolePresentation.Kind(nav.Section)); SectionTitle.Text = updated.DisplayName;
+                    current = nav with { Object = updated }; node.Tag = current; current.Restrictions?.Load(updated); node.Header = current.Restrictions is { } state ? ConsolePresentation.InfobaseHeader(updated.DisplayName, state) : ConsolePresentation.TreeHeader(updated.DisplayName, ConsolePresentation.Kind(nav.Section)); SectionTitle.Text = updated.DisplayName;
                 }
                 await Refresh();
             }

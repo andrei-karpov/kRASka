@@ -13,6 +13,7 @@ public sealed record OptionSpec(string Name, string Syntax, string Description)
         get
         {
             var syntax = Syntax.Trim('<', '>');
+            if (syntax is "yes/no" or "on/off" or "true/false") return syntax.Split('/');
             return syntax.Contains('|') && !syntax.Contains('[') && !syntax.Contains("name", StringComparison.OrdinalIgnoreCase)
                 && !syntax.Contains("number", StringComparison.OrdinalIgnoreCase) && !syntax.Contains("seconds", StringComparison.OrdinalIgnoreCase)
                 ? syntax.Split('|') : [];

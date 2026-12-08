@@ -30,6 +30,7 @@ internal sealed class Nav(string caption, string serverId = "", SectionSpec? sec
     public SectionSpec? Section { get; } = section;
     public AdminContext Context { get; } = context ?? new();
     public RacRecord? Record { get; } = record;
+    public InfobaseStatus? Restrictions { get; } = section == Sections.Infobases && record is not null ? new() : null;
     public ObservableCollection<Nav> Children { get; } = [];
     public override string ToString() => Caption;
 }
@@ -71,10 +72,10 @@ public sealed partial class MainWindow : Window
         var stateIndex = Array.IndexOf(args, "--state"); directory = stateIndex >= 0 && stateIndex + 1 < args.Length ? Path.GetFullPath(args[stateIndex + 1]) : AppContext.BaseDirectory;
         Directory.CreateDirectory(directory); preferencesFile = Path.Combine(directory, "workspace.json");
         preferences = OperatorPreferences.Load(preferencesFile); vault = new(preferences); journal = new(Path.Combine(directory, "logs"));
-        Title = "kRASka · 1.10.1"; Width = 1440; Height = 900; MinWidth = 1000; MinHeight = 620; FontSize = 13;
+        Title = "kRASka · 1.11.0"; Width = 1440; Height = 900; MinWidth = 1000; MinHeight = 620; FontSize = 13;
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://kRASka.Linux/Assets/kraska-logo.png")));
         Application.Current!.RequestedThemeVariant = ReadTheme() == "Light" ? ThemeVariant.Light : ThemeVariant.Dark;
-        void Paint() { var light = ActualThemeVariant == ThemeVariant.Light; Background = new SolidColorBrush(Color.Parse(light ? "#F5F5F7" : "#111319")); grid.Background = new SolidColorBrush(Color.Parse(light ? "#FFFFFF" : "#191C24")); tree.Background = Background; }
+        void Paint() { var light = ActualThemeVariant == ThemeVariant.Light; Background = new SolidColorBrush(Color.Parse(light ? "#F3F6FB" : "#111319")); Foreground = new SolidColorBrush(Color.Parse(light ? "#152039" : "#F1F3F8")); grid.Background = new SolidColorBrush(Color.Parse(light ? "#FFFFFF" : "#191C24")); tree.Background = Background; foreach (var card in overlay.Children.OfType<Border>()) PaintCard(card); }
         ActualThemeVariantChanged += (_, _) => Paint(); Paint();
         var shell = new Grid(); Content = shell; shell.Children.Add(workspace); shell.Children.Add(overlay);
         var brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new(16, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -92,7 +93,8 @@ public sealed partial class MainWindow : Window
         buttons.Children.Add(exportJson); buttons.Children.Add(importJson); buttons.Children.Add(Action("⋯", "Дополнительные действия", Tools));
         search.Watermark = "Поиск…"; search.Margin = new(12, 0, 0, 0); search.TextChanged += (_, _) => BindRecords(); Grid.SetColumn(search, 2); actions.Children.Add(search);
         Grid.SetColumn(actions, 2); workspace.Children.Add(actions);
-        tree.ItemsSource = roots; tree.ItemTemplate = new FuncTreeDataTemplate<Nav>((node, _) => { var text = Ui.Text(node?.Caption ?? ""); text.TextWrapping = TextWrapping.NoWrap; text.TextTrimming = TextTrimming.CharacterEllipsis; text.Bind(TextBlock.TextProperty, new Binding(nameof(Nav.Caption))); var row = new Grid { ColumnDefinitions = new("16,8,*") }; row.Children.Add(new Glyph(node?.Section?.Mode switch { "infobase" => "database", "cluster" => "cluster", "profile" => "profile", null => "server", _ => "folder" })); Grid.SetColumn(text, 2); row.Children.Add(text); return row; }, node => node.Children);
+        tree.ItemsSource = roots; tree.ItemTemplate = new FuncTreeDataTemplate<Nav>((node, _) => TreeHeader(node!), node => node.Children);
+        overlay.SizeChanged += (_, _) => ResizeCards();
         var expand = new Style(x => x.OfType<TreeViewItem>()); expand.Setters.Add(new Setter(TreeViewItem.IsExpandedProperty, true)); tree.Styles.Add(expand);
         tree.SelectionChanged += async (_, _) => { if (tree.SelectedItem is Nav node) { reading?.Cancel(); current = node; records = []; grid.SelectedItems.Clear(); heading.Text = node.Caption; search.Text = ""; BindRecords(); await Refresh(); } };
         Grid.SetRow(tree, 1); workspace.Children.Add(tree);
@@ -144,7 +146,7 @@ public sealed partial class MainWindow : Window
         if (Service is not { } service) return; using var source = new CancellationTokenSource(); reading = source; refreshing = true; status.Text = "Чтение: " + node.Caption;
         try
         {
-            if (node.Record is not null) { var row = await service.ReadAsync(node.Section, node.Context, node.Record, source.Token); if (source.IsCancellationRequested || !ReferenceEquals(current, node)) return; records = [row]; BindRecords(); status.Text = "Свойства: " + node.Record.DisplayName; return; }
+            if (node.Record is not null) { node.Restrictions?.BeginRead(); if (node.Restrictions is not null && service.Transport is ReadCacheTransport cache) cache.Invalidate(); var row = await service.ReadAsync(node.Section, node.Context, node.Record, source.Token); if (source.IsCancellationRequested || !ReferenceEquals(current, node)) { if (!ReferenceEquals(current,node)) node.Restrictions?.Unavailable(); return; } node.Restrictions?.Load(row); records = [row]; BindRecords(); status.Text = "Свойства: " + node.Record.DisplayName; return; }
             var rows = await service.ListAsync(node.Section, node.Context, source.Token); if (source.IsCancellationRequested || !ReferenceEquals(current, node)) return;
             if (node.Section.Mode == "session") { var bases = await service.ListAsync(Sections.Infobases, node.Context with { Infobase = null }, source.Token); foreach (var row in rows) row["infobase-name"] = bases.FirstOrDefault(b => b.Get("infobase") == row.Get("infobase"))?.Get("name") ?? row.Get("infobase"); if (source.IsCancellationRequested || !ReferenceEquals(current, node)) return; }
             if (node.Section == Sections.Clusters)
@@ -159,8 +161,8 @@ public sealed partial class MainWindow : Window
             { node.Children.Clear(); foreach (var row in rows) { var server = new Nav(row.DisplayName, node.ServerId, node.Section, node.Context with { Server = row.Get("server") }, row); foreach (var section in new[] { Sections.Rules, Sections.ServiceSettings }.Where(s => service.Capabilities.Supports(s.ListCommand))) server.Children.Add(new(section.Title, node.ServerId, section, server.Context)); node.Children.Add(server); } }
             records = node.Record is null ? rows : [await service.ReadAsync(node.Section, node.Context, node.Record, source.Token)]; BindRecords(); status.Text = "Прочитано: " + records.Count + " · " + service.Capabilities.Version;
         }
-        catch (OperationCanceledException) { }
-        catch (Exception ex) { if (ReferenceEquals(current, node)) status.Text = ex.Message; }
+        catch (OperationCanceledException) { if (ReferenceEquals(reading,source) || !ReferenceEquals(current,node)) node.Restrictions?.Unavailable(); }
+        catch (Exception ex) { node.Restrictions?.Unavailable(); if (ReferenceEquals(current, node)) status.Text = ex.Message; }
         finally { if (ReferenceEquals(reading, source)) { reading = null; refreshing = false; } nextRefresh = DateTime.Now.AddSeconds(Math.Max(1, preferences.AutoRefreshSeconds)); UpdateButtons(); }
     }
     private void BindRecords()
@@ -198,13 +200,16 @@ public sealed partial class MainWindow : Window
     }
     private Border BuildCard(string title, Control body, IEnumerable<Button> buttons)
     {
-        var dock = new DockPanel(); var close = Ui.Button("Закрыть", () => { HideCard(); return Task.CompletedTask; }); var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new(16, 12) }; actions.Children.Add(close); foreach (var button in buttons) actions.Children.Add(button); DockPanel.SetDock(actions, Dock.Bottom); dock.Children.Add(actions);
-        var heading = Ui.Text(title); heading.FontWeight = FontWeight.SemiBold; heading.FontSize = 17; heading.Margin = new(16, 14); DockPanel.SetDock(heading, Dock.Top); dock.Children.Add(heading);
-        dock.Children.Add(new ScrollViewer { Content = body, Margin = new(16, 0), VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto });
-        var card = new Border { Child = dock, Width = 920, MaxWidth = Math.Max(200, Width - 48), MaxHeight = Math.Max(200, Height - 48), MinHeight = 220, CornerRadius = new(12), BorderThickness = new(1), BorderBrush = Brushes.Gray, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        card.Background = Application.Current!.RequestedThemeVariant == ThemeVariant.Light ? Brushes.WhiteSmoke : new SolidColorBrush(Color.Parse("#191B23")); return card;
+        var layout = new Grid { RowDefinitions = new("Auto,*,Auto") }; var close = Ui.Button("Закрыть", () => { HideCard(); return Task.CompletedTask; }); var actions = new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new(20, 14, 20, 16) }; actions.Children.Add(close); foreach (var button in buttons) actions.Children.Add(button); Grid.SetRow(actions, 2); layout.Children.Add(actions);
+        var heading = Ui.Text(title); heading.FontWeight = FontWeight.SemiBold; heading.FontSize = 17; heading.Margin = new(20, 16); layout.Children.Add(heading);
+        var scroll = new ScrollViewer { Content = body, Margin = new(20, 0), VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }; Grid.SetRow(scroll, 1); layout.Children.Add(scroll);
+        var card = new Border { Child = layout, Width = 940, MaxWidth = Math.Max(200, overlay.Bounds.Width - 48), MaxHeight = Math.Max(200, overlay.Bounds.Height - 48), MinHeight = 220, CornerRadius = new(10), BorderThickness = new(1), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        PaintCard(card); return card;
     }
-    private void HideCard(bool result = false) { if (writing) return; overlay.Children.Clear(); overlay.IsVisible = false; workspace.IsEnabled = true; var complete = cardCompletion; cardCompletion = null; complete?.TrySetResult(result); }
+    private event Action? CardClosed;
+    private void ResizeCards() { foreach (var card in overlay.Children.OfType<Border>()) { card.MaxWidth = Math.Max(200, overlay.Bounds.Width - 48); card.MaxHeight = Math.Max(200, overlay.Bounds.Height - 48); } }
+    private void PaintCard(Border card) { card.Background = new SolidColorBrush(Color.Parse(ActualThemeVariant == ThemeVariant.Light ? "#FFFFFF" : "#191B23")); card.BorderBrush = new SolidColorBrush(Color.Parse(ActualThemeVariant == ThemeVariant.Light ? "#7B8DA5" : "#475069")); }
+    private void HideCard(bool result = false) { if (writing) return; CardClosed?.Invoke(); overlay.Children.Clear(); overlay.IsVisible = false; workspace.IsEnabled = true; var complete = cardCompletion; cardCompletion = null; complete?.TrySetResult(result); }
     private async Task<bool> Confirm(string text, string action)
     { var apply = Ui.Button(action, () => { HideCard(true); return Task.CompletedTask; }); return await ShowCard("Подтверждение", Ui.Text(text), apply); }
     private partial Task RunStartupMode();

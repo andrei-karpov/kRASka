@@ -98,6 +98,9 @@ public class FormDialog : ContentControl
     public Button CancelButton { get; }
     public StackPanel Actions { get; } = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
     public bool IsBusy { get; set; }
+    public bool IsLoading { get; private set; }
+    private readonly StackPanel loadingPanel = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+    private readonly TextBlock loadingText = Ui.Text("Загрузка свойств…", 14);
     internal ScrollViewer BodyScroll { get; }
     public event EventHandler<CancelEventArgs>? Closing;
 
@@ -105,6 +108,7 @@ public class FormDialog : ContentControl
     {
         Owner = owner;
         Width = 760; Height = 700;
+        HorizontalContentAlignment = HorizontalAlignment.Stretch; VerticalContentAlignment = VerticalAlignment.Stretch;
         HorizontalAlignment = HorizontalAlignment.Center; VerticalAlignment = VerticalAlignment.Center;
         Focusable = true;
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
@@ -117,28 +121,33 @@ public class FormDialog : ContentControl
         };
         card.SetResourceReference(Border.BackgroundProperty, "Surface");
         card.SetResourceReference(Border.BorderBrushProperty, "Line");
-        var root = new DockPanel();
+        var root = new Grid(); root.RowDefinitions.Add(new() { Height = GridLength.Auto }); root.RowDefinitions.Add(new()); root.RowDefinitions.Add(new() { Height = GridLength.Auto });
         var header = new Border { Padding = compact ? new(16, 10, 12, 10) : new(24, 17, 16, 17), BorderThickness = new(0, 0, 0, 1) };
         header.SetResourceReference(Border.BorderBrushProperty, "Line");
         var head = new DockPanel();
         var close = new CommandButton { Content = "Закрыть (Esc)", Icon = "close" }; close.Click += (_, _) => Close();
         DockPanel.SetDock(close, Dock.Right); head.Children.Add(close);
         var text = Ui.Text(title, 17); text.FontWeight = FontWeights.SemiBold; text.VerticalAlignment = VerticalAlignment.Center; head.Children.Add(text);
-        header.Child = head; DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
-        var footer = new Border { Padding = compact ? new(16, 12, 16, 12) : new(24, 14, 17, 18), BorderThickness = new(0, 1, 0, 0), CornerRadius = new(0, 0, 14, 14) };
-        footer.SetResourceReference(Border.BackgroundProperty, "Surface2"); footer.SetResourceReference(Border.BorderBrushProperty, "Line");
+        header.Child = head; root.Children.Add(header);
+        var footer = new Border { Padding = compact ? new(20, 12, 20, 12) : new(24, 14, 24, 18), BorderThickness = new(0, 1, 0, 0), CornerRadius = new(0, 0, 14, 14) };
+        footer.SetResourceReference(Border.BackgroundProperty, "Surface"); footer.SetResourceReference(Border.BorderBrushProperty, "Line");
         var foot = new StackPanel();
         Error.SetResourceReference(TextBlock.ForegroundProperty, "Danger"); Error.Margin = new(0, 0, 0, 10);
         if (compact) Error.Visibility = Visibility.Collapsed;
-        foot.Children.Add(new ScrollViewer { Content = Error, MaxHeight = 120, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        var errorHost = new ScrollViewer { Content = Error, MaxHeight = 120, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        var errorStyle = new Style(typeof(ScrollViewer)); var emptyError = new DataTrigger { Binding = new System.Windows.Data.Binding(nameof(TextBlock.Text)) { Source = Error }, Value = "" }; emptyError.Setters.Add(new Setter(VisibilityProperty, Visibility.Collapsed)); errorStyle.Triggers.Add(emptyError); errorHost.Style = errorStyle; foot.Children.Add(errorHost);
         Submit = Ui.Button(accept, (_, _) => { }, true);
         CancelButton = Ui.Button("Отмена", (_, _) => Close());
         Actions.Children.Add(CancelButton); Actions.Children.Add(Submit); foot.Children.Add(Actions);
-        footer.Child = foot; DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
+        footer.Child = foot; Grid.SetRow(footer, 2); root.Children.Add(footer);
         BodyScroll = new ScrollViewer { Content = Body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        root.Children.Add(BodyScroll);
+        var content = new Grid(); content.Children.Add(BodyScroll);
+        loadingPanel.Children.Add(new BusyRing { Width = 32, Height = 32, Margin = new(0, 0, 0, 16) }); loadingPanel.Children.Add(loadingText); loadingPanel.SetResourceReference(BackgroundProperty, "Surface"); content.Children.Add(loadingPanel); Grid.SetRow(content, 1); root.Children.Add(content);
         card.Child = root; Content = card;
     }
+
+    public void SetLoading(bool value, string message = "Загрузка свойств…")
+    { IsLoading = value; loadingText.Text = message; loadingPanel.Visibility = value ? Visibility.Visible : Visibility.Collapsed; BodyScroll.IsEnabled = !value; BodyScroll.Opacity = value ? .15 : 1; if (value) Submit.IsEnabled = false; }
 
     public Task<bool> ShowAsync() => Owner.Dialogs.ShowAsync(this);
     public void Close(bool result = false)

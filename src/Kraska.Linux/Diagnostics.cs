@@ -15,6 +15,9 @@ public sealed partial class MainWindow
     private partial async Task RunStartupMode()
     {
         string? Argument(string name) { var index = Array.IndexOf(arguments, name); return index >= 0 && index + 1 < arguments.Length ? arguments[index + 1] : null; }
+#if DEBUG
+        if (Argument("--properties-output") is { } propertyOutput) { await CheckProperties(propertyOutput, Argument("--fixtures")!); return; }
+#endif
         if (Argument("--smoke-output") is not { } output) return;
         if (int.TryParse(Argument("--width"), out var width)) Width = Math.Max(1000, width);
         if (int.TryParse(Argument("--height"), out var height)) Height = Math.Max(620, height);

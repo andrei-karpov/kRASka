@@ -162,6 +162,7 @@ internal sealed class ComSession : IDisposable
             return "";
         }
         if (mode == "profile") return Profile(cluster, args, options);
+        if (command == "infobase info") return InfobaseDetails(cluster, options);
         if (mode == "rule") return Rule(cluster, operation, options);
         var method = mode switch { "server" => "GetWorkingServers", "infobase" => "GetInfoBases", "manager" => "GetClusterManagers", "process" => "GetWorkingProcesses", "session" => "GetSessions", "connection" => "GetConnections", "lock" => "GetLocks", "service" => "GetClusterServices", _ => throw new NotSupportedException("Эта команда недоступна через COM. Используйте RAC/RAS.") };
         if (mode == "server" && operation == "insert")
@@ -182,6 +183,27 @@ internal sealed class ComSession : IDisposable
         if (mode == "infobase" && operation == "update") { SetFields(mode, selected, options); Call(agent, "UpdateInfoBase", cluster, selected); return ""; }
         if (mode == "session" && operation == "terminate") { Call(agent, "TerminateSession", cluster, selected, Opt("error-message")); return ""; }
         throw new NotSupportedException("Эта операция недоступна через COM. Используйте RAC/RAS.");
+    }
+    private string InfobaseDetails(object cluster, IReadOnlyDictionary<string,string> options)
+    {
+        var selected=Find("infobase",Many("GetInfoBases",cluster),options["infobase"]);var name=Text(Get(selected,"Name"));
+        var process=Many("GetWorkingProcesses",cluster).FirstOrDefault(p=>TryGet(p,"Running") is true) ?? throw new InvalidOperationException("Нет доступного рабочего процесса для чтения параметров базы.");
+        var host=Text(Get(process,"HostName"));if(host.Contains(':')&&!host.StartsWith('['))host="["+host+"]";
+        var connection=Invoke(connector,"ConnectWorkingProcess","tcp://"+host+":"+Text(Get(process,"MainPort")))!;
+        try
+        {
+            Invoke(connection,"AddAuthentication",options.GetValueOrDefault("infobase-user",""),options.GetValueOrDefault("infobase-pwd",""));
+            var bases=Invoke(connection,"GetInfoBases") as Array ?? throw new InvalidOperationException("Не получен список баз рабочего процесса.");
+            try
+            {
+                var database=bases.Cast<object>().FirstOrDefault(b=>Text(Get(b,"Name"))==name) ?? throw new InvalidOperationException("База больше не зарегистрирована.");
+                var row=Record("infobase",database);row["infobase"]=options["infobase"];
+                row["scheduled-jobs-deny"]=Text(Get(database,"ScheduledJobsDenied"));row["sessions-deny"]=Text(Get(database,"SessionsDenied"));
+                return Output([row]);
+            }
+            finally { foreach(var database in bases) if(database is not null&&Marshal.IsComObject(database)) Marshal.FinalReleaseComObject(database); }
+        }
+        finally { if(Marshal.IsComObject(connection))Marshal.FinalReleaseComObject(connection); }
     }
     private string Admin(object? cluster, string operation, Dictionary<string, string> options)
     {

@@ -25,7 +25,8 @@ internal static class Program
         {
             try
             {
-                if (args.Contains("--infobase-auth-only")) await InfobaseAuthUiChecks.RunAsync(Path.GetFullPath(args[0]), (ok, name) => { if (!ok) throw new Exception("FAILED: " + name); Console.WriteLine("PASS " + name); });
+                if (args.Contains("--properties-only")) await PropertyUiChecks.Run(Path.GetFullPath(args[0]), (ok,name) => { if(!ok) throw new Exception("FAILED: "+name); Console.WriteLine("PASS "+name); });
+                else if (args.Contains("--infobase-auth-only")) await InfobaseAuthUiChecks.RunAsync(Path.GetFullPath(args[0]), (ok, name) => { if (!ok) throw new Exception("FAILED: " + name); Console.WriteLine("PASS " + name); });
                 else if (args.Contains("--server-native-only"))
                 {
                     var root = Path.GetFullPath(args[0]); var checks = new List<string>();
@@ -124,15 +125,11 @@ internal static class Program
         var saved = new TaskCompletionSource();
         var properties = new EditorDialog(main, "Проверка записи", [new OptionSpec("name", "<name>", "required")], null, "name", _ => saved.Task);
         var editing = properties.ShowAsync();
-        var field = properties.Body.Children.OfType<StackPanel>().First();
-        var explanation = field.Children.OfType<TextBlock>().Last();
-        var help = field.Children.OfType<DockPanel>().Single().Children.OfType<CommandButton>().Single();
-        Check(explanation.Visibility == Visibility.Collapsed, "field explanations do not occupy space until requested");
-        help.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Check(explanation.Visibility == Visibility.Visible, "field help button reveals the original explanation");
-        properties.Body.Children.OfType<StackPanel>().SelectMany(p => p.Children.OfType<TextBox>()).First().Text = "Example";
+        var field = (TextBox)properties.Form.FieldInput("name");
+        Check(field.ToolTip?.ToString()?.Contains("required",StringComparison.Ordinal) == true, "field help remains available as a tooltip without an extra row");
+        field.Text = "Example";
         properties.Submit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Check(properties.IsBusy && !properties.Body.IsEnabled, "saving editor freezes fields until completion");
+        Check(properties.IsBusy && properties.IsLoading && !properties.BodyScroll.IsEnabled, "saving editor freezes fields until completion");
         saved.SetResult(); await editing;
 
         main.BeginNewServer(false); connectionEditor = main.OpenCurrentServerEditor();

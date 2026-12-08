@@ -90,6 +90,7 @@ try
     }
     await OperatorTests.RunAsync(root, Fixture("8.3.27.2342"), Check);
     await CredentialTests.RunAsync(Fixture("8.3.27.2342"), Check);
+    PropertyFormTests.Run(Check);
     if (args.Contains("--admin-integration"))
     {
         var st = new ConnectionSettings { RacPath = "C:\\Program Files\\1cv8\\8.3.27.2342\\bin\\rac.exe", Endpoint = "127.0.0.1:2545" }; var tr = new RacTransport(st); var cap = await CapabilityProvider.DiscoverAsync(tr); var svc = new AdministrationService(tr, cap, st);
@@ -219,6 +220,10 @@ try
     var sink = new ComOptionsCapture(); var windowsService = new AdministrationService(sink, comCaps, windowsSettings);
     await windowsService.ExecuteAsync("server list", new AdminContext(Cluster: "test"));
     Check(!sink.Options.Keys.Any(k => k.Contains("user", StringComparison.Ordinal) || k.Contains("pwd", StringComparison.Ordinal) || k.Contains("key", StringComparison.Ordinal)), "Windows mode does not forward saved 1C credentials");
+    Check(comCaps.Supports("infobase info")&&comCaps.OptionsFor("infobase info").ContainsKey("infobase-pwd"),"COM exposes explicit per-base detail authentication");
+    var baseWindows=new AdministrationService(sink,comCaps,windowsSettings){InfobaseAuthentication=c=>c.Infobase=="base-id"?new RasConsole.Core.Operations.InfobaseAuthentication{UserName="BaseAdmin",Password="base-secret"}:null};
+    await baseWindows.ExecuteAsync("infobase info",new AdminContext(Cluster:"cluster-id",Infobase:"base-id"));
+    Check(sink.Options.GetValueOrDefault("infobase-user")=="BaseAdmin"&&sink.Options.GetValueOrDefault("infobase-pwd")=="base-secret"&&!sink.Options.ContainsKey("cluster-pwd")&&!sink.Options.ContainsKey("agent-pwd"),"COM base details use only explicitly scoped base credentials");
     if (args.Contains("--com-integration")) await ComIntegrationTests.RunAsync(root);
     await File.WriteAllTextAsync(Path.Combine(root, "artifacts", "test-results", args.Contains("--integration") ? "integration.json" : args.Contains("--admin-integration") ? "admin.json" : "unit.json"), JsonSerializer.Serialize(new { passed.Count, Checks = passed }, new JsonSerializerOptions { WriteIndented = true }));
     Console.WriteLine($"PASS {passed.Count} checks");

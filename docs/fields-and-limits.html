@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>kRASka: поля и границы использования</title><style>:root { color-scheme: light; --text:#1f2937; --muted:#64748b; --line:#dce3ec; --accent:#1d4ed8; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; scroll-padding-top:24px; }
+body { margin:0; background:#f3f5f8; color:var(--text); font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+.layout { max-width:1320px; margin:0 auto; padding:38px 28px 60px; display:grid; grid-template-columns:195px minmax(0,1fr); gap:32px; }
+nav { position:sticky; top:28px; align-self:start; padding-top:14px; }
+.nav-title { color:var(--muted); text-transform:uppercase; font-size:11px; letter-spacing:.12em; margin:0 0 14px; font-weight:700; }
+nav a { display:block; margin:2px 0; padding:8px 12px; border-radius:6px; color:#475569; text-decoration:none; font-size:14px; line-height:1.4; }
+nav a:hover,nav a:focus-visible { color:var(--accent); background:#e4ebf8; }
+main { min-width:0; background:#fff; border:1px solid var(--line); border-radius:12px; padding:38px 44px; box-shadow:0 3px 18px #17255406; }
+h1 { font-size:30px; line-height:1.25; letter-spacing:-.025em; margin:0 0 26px; color:#15233b; }
+h2 { margin:46px 0 20px; padding-top:12px; border-top:1px solid var(--line); font-size:22px; line-height:1.35; color:#15233b; }
+p { margin:0 0 19px; }
+main > p:first-of-type { color:#536278; font-size:14px; }
+a { color:var(--accent); text-underline-offset:3px; overflow-wrap:anywhere; }
+a:hover { color:#153ca0; }
+code { background:#eff3f8; color:#234365; border-radius:4px; padding:.12em .3em; font: .86em/1.5 Consolas,"SFMono-Regular",monospace; overflow-wrap:anywhere; }
+pre { background:#f4f6fa; border:1px solid var(--line); border-radius:8px; padding:18px 20px; overflow:auto; margin:22px 0; line-height:1.6; }
+pre code { padding:0; background:transparent; color:#26364c; white-space:pre; overflow-wrap:normal; }
+.table-scroll { overflow-x:auto; margin:24px 0; border:1px solid var(--line); border-radius:8px; }
+table { width:100%; border-collapse:collapse; font-size:14px; line-height:1.55; }
+th { background:#eaf0f8; color:#243754; text-align:left; font-weight:600; }
+th,td { padding:12px 14px; vertical-align:top; border-bottom:1px solid var(--line); }
+th + th,td + td { border-left:1px solid #e9edf3; }
+tbody tr:last-child td { border-bottom:0; }
+tbody tr:nth-child(even) { background:#fafbfd; }
+td:first-child { min-width:150px; }
+td code { font-size:.9em; }
+li { margin:8px 0; padding-left:4px; }
+ol,ul { padding-left:25px; margin:18px 0 24px; }
+strong { font-weight:650; }
+.diagram { margin:24px 0 30px; background:#f8fafc; border:1px solid var(--line); border-radius:8px; }
+.diagram-scroll { overflow-x:auto; padding:10px; }
+.diagram svg { display:block; width:100%; min-width:760px; height:auto; font-family:inherit; }
+.flow-node rect { fill:#fff; stroke:#cbd5e1; stroke-width:1.5; }
+.flow-node.server rect { fill:#eef6f2; stroke:#a3c5b5; }
+.flow-node.client rect { fill:#eaf2ff; stroke:#a4bce6; }
+.flow-node.database rect { fill:#263b55; stroke:#263b55; }
+.flow-node text { text-anchor:middle; font-size:16px; fill:#26364c; }
+.flow-node.database text { fill:white; }
+.flow-label { text-anchor:middle; font-size:12px; fill:#536278; }
+.report-footer { margin-top:38px; border-top:1px solid var(--line); padding-top:20px; color:var(--muted); font-size:13px; }
+@media(max-width:1080px) {
+ .layout { display:block; max-width:980px; padding:20px 18px 40px; }
+ nav { position:static; padding:0 4px 18px; }
+ .nav-title { margin-bottom:8px; }
+ .nav-links { display:flex; flex-wrap:wrap; gap:3px; }
+ nav a { padding:7px 10px; }
+ main { padding:30px; }
+}
+@media(max-width:600px) {
+ body { font-size:15px; }
+ .layout { padding:12px 8px 28px; }
+ main { padding:24px 18px; border-radius:8px; }
+ h1 { font-size:25px; }
+ h2 { font-size:20px; margin-top:34px; }
+ th,td { padding:10px; }
+ pre { padding:14px; }
+}
+@media print {
+ @page { size:A4; margin:16mm 14mm; }
+ body { background:white; color:#111; font-size:10pt; line-height:1.5; }
+ .layout { display:block; padding:0; max-width:none; }
+ nav { display:none; }
+ main { padding:0; border:0; box-shadow:none; }
+ h1 { font-size:21pt; }
+ h2 { font-size:15pt; break-after:avoid; margin-top:26px; }
+ th,td { font-size:9pt; padding:7px; }
+ tr,pre,.diagram { break-inside:avoid; }
+ .table-scroll { overflow:visible; }
+ .diagram svg { min-width:0; }
+ pre code { white-space:pre-wrap; overflow-wrap:anywhere; }
+ a { color:#173f77; }
+}
+
+.plain-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+blockquote { margin-left:0; padding-left:20px; border-left:3px solid #cbd5e1; }
+.diagram svg { min-width:0; }
+</style></head><body><div class="layout"><nav aria-label="Содержание"><p class="nav-title">Содержание</p><div class="nav-links"><a href="#подключение-и-авторизация">Подключение и авторизация</a><a href="#карточки-свойств">Карточки свойств</a><a href="#общие-поля">Общие поля</a><a href="#кластер">Кластер</a><a href="#рабочий-сервер">Рабочий сервер</a><a href="#информационная-база">Информационная база</a><a href="#профиль-безопасности">Профиль безопасности</a><a href="#записи-acl">Записи ACL</a><a href="#требования-назначения-и-сервисы">Требования назначения и сервисы</a><a href="#счётчики-и-ограничения-ресурсов">Счётчики и ограничения ресурсов</a><a href="#сеансы-соединения-и-процессы">Сеансы, соединения и процессы</a><a href="#json-профилей">JSON профилей</a><a href="#границы-функциональности">Границы функциональности</a></div></nav><main><h1 id="kraska-поля-и-границы-использования">kRASka: поля и границы использования</h1>
+<p>Состав полей карточки зависит от выбранной версии платформы, транспорта и операции: создание, изменение или чтение. В таблицах указаны имена параметров RAC. Наличие поля в ответе сервера не означает, что оно доступно для изменения.</p>
+<h2 id="подключение-и-авторизация">Подключение и авторизация</h2>
+<table>
+<thead>
+<tr>
+<th>Поле</th>
+<th>Назначение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Имя сервера</td>
+<td>Подпись подключения в дереве. Не переименовывает сервер 1С.</td>
+</tr>
+<tr>
+<td>Адрес RAS</td>
+<td>Сетевой адрес службы администрирования, обычно <code>сервер:1545</code>. Для локального RAS указывается его локальный адрес.</td>
+</tr>
+<tr>
+<td>Файл RAC</td>
+<td>Локальный исполняемый файл клиента администрирования вместе с библиотеками платформы для текущей ОС.</td>
+</tr>
+<tr>
+<td>Запуск локального RAS</td>
+<td>Запускает <code>ras</code> на компьютере, где работает kRASka.</td>
+</tr>
+<tr>
+<td>Файл RAS</td>
+<td>Локальный исполняемый файл службы администрирования.</td>
+</tr>
+<tr>
+<td>Агент 1С</td>
+<td>Адрес агента центрального сервера, обычно <code>сервер:1540</code>, к которому подключается локальный RAS. В режиме COM используется адрес агента.</td>
+</tr>
+<tr>
+<td>Резервные адреса RAS</td>
+<td>Альтернативные конечные точки для установления подключения. Команды изменения автоматически не повторяются.</td>
+</tr>
+<tr>
+<td>Администратор агента</td>
+<td><code>agent-user</code>, <code>agent-pwd</code>, <code>agent-key</code>. Отдельная учётная запись 1С для администрирования агента, в том числе создания и изменения кластера. «Пароль агента» означает пароль этой учётной записи.</td>
+</tr>
+<tr>
+<td>Администратор кластера</td>
+<td><code>cluster-user</code>, <code>cluster-pwd</code>, <code>cluster-key</code>. Реквизиты для операций, требующих прав администратора выбранного кластера.</td>
+</tr>
+<tr>
+<td>Администратор информационной базы</td>
+<td><code>infobase-user</code>, <code>infobase-pwd</code>. Реквизиты 1С для выбранной базы; задаются на вкладке «Авторизация» её свойств.</td>
+</tr>
+<tr>
+<td>Пользователь СУБД</td>
+<td><code>db-user</code>, <code>db-pwd</code>. Учётная запись PostgreSQL, MS SQL Server или другой выбранной СУБД. Задаётся в свойствах базы.</td>
+</tr>
+<tr>
+<td>Сохранять пароли</td>
+<td>Сохраняет зашифрованные пароли агента и кластера для подключения либо пароль администратора выбранной ИБ. Без флажка эти пароли остаются в памяти до закрытия приложения. К реквизитам СУБД в <code>db-user</code>, <code>db-pwd</code> этот флажок не относится.</td>
+</tr>
+</tbody>
+</table>
+<p>Реквизиты агента, кластера, ИБ и СУБД имеют разные области применения. Параметры <code>agent-key</code> и <code>cluster-key</code> содержат путь к приватному ключу на клиентском компьютере. Поддержка входа по ключу определяется выбранным RAC. Поле <code>publickey</code> в свойствах администратора содержит публичный ключ.</p>
+<p>В режиме Windows/COM используется текущая учётная запись ОС. Нужен зарегистрированный <code>V83.COMConnector</code> x64 той же версии, что и сервер, и соответствующий администратор 1С с настроенной аутентификацией ОС. Сохранённые пароли агента и кластера в этом режиме не передаются. Для подробных свойств ИБ используются отдельно заданные реквизиты её администратора. В Linux применяется RAC/RAS.</p>
+<p>В Windows сохранённые пароли защищает DPAPI текущего пользователя, а в Linux используется AES-GCM с ключом в Secret Service. Включение сохранения в Linux требует доступной разблокированной связки ключей и <code>secret-tool</code>. Пароль ИБ привязан к подключению и идентификаторам кластера и базы. Перенос каталога программы под другую учётную запись или ОС может потребовать повторного ввода паролей.</p>
+<h2 id="карточки-свойств">Карточки свойств</h2>
+<p>Поля сгруппированы по назначению. Параметры, для которых не определена тематическая группа, доступны в разделе «Дополнительно» с именем и подсказкой из справки RAC.</p>
+<p>Флажок представляет значение самого свойства. Промежуточный маркер означает, что значение не получено; это отличается от выключенного состояния. Изменения учитываются автоматически. Очистка заполненного необязательного текстового поля передаёт пустое значение; снятие флажка логического свойства передаёт выключенное состояние. Для параметров запрета, например <code>sessions-deny</code>, установленный флажок включает запрет. Нетронутый пустой пароль не заменяет пароль на сервере. Кнопка очистки пароля задаёт явное пустое значение, если такую операцию поддерживает платформа.</p>
+<p>При чтении параметров карточка показывает ожидание и блокирует сохранение. Ошибка остаётся внутри карточки с возможностью повторить чтение. Закрытие карточки отменяет ожидающий запрос. При ошибке записи перед повторным сохранением требуется перечитать свойства: предыдущая команда могла частично выполниться.</p>
+<h3 id="общие-поля">Общие поля</h3>
+<table>
+<thead>
+<tr>
+<th>Поля</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code>, <code>descr</code></td>
+<td>Имя и описание объекта. Возможность изменения имени определяется командой платформы.</td>
+</tr>
+<tr>
+<td><code>cluster</code>, <code>infobase</code>, <code>server</code>, <code>manager</code>, <code>process</code>, <code>session</code>, <code>connection</code></td>
+<td>Идентификатор соответствующего объекта. В RAC это UUID; в COM консоль использует устойчивые идентификаторы объектов. Контекст кластера, сервера и базы берётся из выбранного раздела дерева.</td>
+</tr>
+<tr>
+<td><code>host</code>, <code>port</code></td>
+<td>Компьютер и порт объекта; смысл зависит от его типа.</td>
+</tr>
+<tr>
+<td><code>auth</code>, <code>pwd</code>, <code>os-user</code>, <code>publickey</code></td>
+<td>Способы аутентификации администратора, пароль, пользователь ОС и публичный ключ. Допустимые сочетания задаёт платформа.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="кластер">Кластер</h3>
+<table>
+<thead>
+<tr>
+<th>Поля</th>
+<th>Значение и единицы</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>host</code>, <code>port</code></td>
+<td>Адрес центрального менеджера при регистрации кластера.</td>
+</tr>
+<tr>
+<td><code>security-level</code></td>
+<td>Уровень защиты соединений кластера.</td>
+</tr>
+<tr>
+<td><code>load-balancing-mode</code></td>
+<td>Выбор приоритета балансировки по производительности или памяти.</td>
+</tr>
+<tr>
+<td><code>lifetime-limit</code></td>
+<td>Период перезапуска рабочих процессов, секунды.</td>
+</tr>
+<tr>
+<td><code>expiration-timeout</code></td>
+<td>Период принудительного завершения, секунды.</td>
+</tr>
+<tr>
+<td><code>max-memory-size</code></td>
+<td>Максимальный объём виртуального адресного пространства одного рабочего процесса, КБ.</td>
+</tr>
+<tr>
+<td><code>max-memory-time-limit</code></td>
+<td>Допустимая длительность превышения порога памяти, секунды.</td>
+</tr>
+<tr>
+<td><code>kill-problem-processes</code>, <code>kill-by-memory-with-dump</code></td>
+<td>Принудительное завершение проблемных процессов и создание дампа при завершении по памяти.</td>
+</tr>
+<tr>
+<td><code>errors-count-threshold</code></td>
+<td>Допустимое отклонение количества ошибок сервера, проценты.</td>
+</tr>
+<tr>
+<td><code>restart-schedule</code></td>
+<td>Расписание перезапуска в формате выбранной платформы.</td>
+</tr>
+<tr>
+<td><code>ping-period</code>, <code>ping-timeout</code></td>
+<td>Период контрольных запросов и время ожидания ответа, миллисекунды.</td>
+</tr>
+<tr>
+<td><code>session-fault-tolerance-level</code></td>
+<td>Уровень отказоустойчивости.</td>
+</tr>
+<tr>
+<td><code>allow-access-right-audit-events-recording</code></td>
+<td>Разрешение записи событий аудита прав доступа.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="рабочий-сервер">Рабочий сервер</h3>
+<table>
+<thead>
+<tr>
+<th>Поля</th>
+<th>Значение и единицы</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>agent-host</code>, <code>agent-port</code></td>
+<td>Компьютер и порт агента при регистрации рабочего сервера.</td>
+</tr>
+<tr>
+<td><code>cluster-port</code>, <code>port-range</code></td>
+<td>Порт главного менеджера и диапазоны портов для динамического распределения.</td>
+</tr>
+<tr>
+<td><code>using</code></td>
+<td>Вариант использования сервера: центральный (<code>main</code>) или обычный (<code>normal</code>).</td>
+</tr>
+<tr>
+<td><code>infobases-limit</code>, <code>connections-limit</code></td>
+<td>Число баз на рабочий процесс и число соединений на процесс.</td>
+</tr>
+<tr>
+<td><code>memory-limit</code></td>
+<td>Предел использования памяти рабочими процессами, КБ.</td>
+</tr>
+<tr>
+<td><code>safe-working-processes-memory-limit</code></td>
+<td>Максимальный объём памяти рабочих процессов на сервере, байты.</td>
+</tr>
+<tr>
+<td><code>safe-call-memory-limit</code></td>
+<td>Безопасный расход памяти за один вызов, байты.</td>
+</tr>
+<tr>
+<td><code>critical-total-memory</code></td>
+<td>Максимальный суммарный объём памяти процессов рабочего сервера, байты.</td>
+</tr>
+<tr>
+<td><code>temporary-allowed-total-memory</code>, <code>temporary-allowed-total-memory-time-limit</code></td>
+<td>Временно допустимый расход памяти в байтах и длительность превышения в секундах.</td>
+</tr>
+</tbody>
+</table>
+<p>Нулевые значения ограничений трактуются платформой отдельно для каждого параметра. Единицы полей памяти различаются; подсказка выбранного RAC уточняет формат конкретного поля.</p>
+<h3 id="информационная-база">Информационная база</h3>
+<table>
+<thead>
+<tr>
+<th>Поля</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dbms</code>, <code>db-server</code>, <code>db-name</code></td>
+<td>Тип СУБД, сервер и имя физической базы.</td>
+</tr>
+<tr>
+<td><code>db-user</code>, <code>db-pwd</code></td>
+<td>Реквизиты доступа к СУБД. Эти поля не используются для входа администратора в информационную базу 1С.</td>
+</tr>
+<tr>
+<td><code>locale</code></td>
+<td>Идентификатор национальных настроек информационной базы при создании.</td>
+</tr>
+<tr>
+<td><code>license-distribution</code></td>
+<td>Разрешение выдачи клиентских лицензий сервером 1С.</td>
+</tr>
+<tr>
+<td><code>sessions-deny</code></td>
+<td>Включение блокировки начала новых сеансов.</td>
+</tr>
+<tr>
+<td><code>scheduled-jobs-deny</code></td>
+<td>Включение блокировки регламентных заданий.</td>
+</tr>
+<tr>
+<td><code>denied-from</code>, <code>denied-to</code></td>
+<td>Начало и окончание периода блокировки сеансов.</td>
+</tr>
+<tr>
+<td><code>denied-message</code></td>
+<td>Сообщение пользователю при блокировке.</td>
+</tr>
+<tr>
+<td><code>permission-code</code></td>
+<td>Код разрешения входа при установленной блокировке.</td>
+</tr>
+<tr>
+<td><code>security-profile-name</code></td>
+<td>Профиль безопасности информационной базы.</td>
+</tr>
+<tr>
+<td><code>safe-mode-security-profile-name</code></td>
+<td>Профиль безопасности внешнего кода.</td>
+</tr>
+</tbody>
+</table>
+<p>У каждой базы в дереве под заголовком «Блокировки» видны два индикатора: «Задания» и «Сеансы». Они соответствуют параметрам блокировки регламентных заданий и начала сеансов; полные названия и состояния указаны в подсказке. Они читаются при выборе базы, без открытия свойств, через её текущие реквизиты. Галочка показывает включённую блокировку. Пустой квадрат показывает выключенную блокировку, а промежуточный маркер означает, что состояние не получено. При отсутствии доступа значение остаётся неизвестным. Индикаторы доступны только для чтения; менять параметры нужно в свойствах базы. Время чтения указано в подсказке.</p>
+<p>Индикатор показывает значение параметра блокировки. Для определения действующего запрета начала сеансов учитывайте также <code>denied-from</code>, <code>denied-to</code> и код разрешения. Выбор базы не опрашивает остальные базы списка. Для чтения этих состояний через COM нужен сетевой доступ к рабочему процессу кластера и административные права в выбранной ИБ. Реквизиты ИБ задаются в её свойствах отдельно от Windows-входа администратора кластера.</p>
+<h3 id="профиль-безопасности">Профиль безопасности</h3>
+<table>
+<thead>
+<tr>
+<th>Поля</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>config</code></td>
+<td>Разрешение использования профиля безопасности из конфигурации.</td>
+</tr>
+<tr>
+<td><code>full-privileged-mode</code>, <code>priv</code></td>
+<td>Разрешение установки привилегированного режима в безопасном режиме. Это имена одного параметра; используется вариант, доступный в выбранной версии RAC.</td>
+</tr>
+<tr>
+<td><code>privileged-mode-roles</code></td>
+<td>Роли, в пределах которых допускается привилегированный режим.</td>
+</tr>
+<tr>
+<td><code>crypto</code></td>
+<td>Разрешение криптографических операций.</td>
+</tr>
+<tr>
+<td><code>right-extension</code>, <code>right-extension-definition-roles</code></td>
+<td>Разрешение расширения прав и роли, ограничивающие такое расширение.</td>
+</tr>
+<tr>
+<td><code>all-modules-extension</code></td>
+<td>Возможность расширять все модули.</td>
+</tr>
+<tr>
+<td><code>modules-available-for-extension</code>, <code>modules-not-available-for-extension</code></td>
+<td>Списки разрешённых и запрещённых для расширения модулей.</td>
+</tr>
+<tr>
+<td><code>directory</code>, <code>com</code>, <code>addin</code>, <code>module</code>, <code>app</code>, <code>inet</code></td>
+<td>Режимы доступа к каталогам, COM-классам, внешним компонентам, внешним модулям, приложениям и интернет-ресурсам.</td>
+</tr>
+</tbody>
+</table>
+<p>Режим <code>full</code> предоставляет полный доступ данного вида, <code>list</code> применяет список разрешений. При полном доступе записи ACL не ограничивают доступ и могут сохраняться для последующего переключения в режим списка.</p>
+<p>Списки ролей и модулей в параметрах RAC задаются через точку с запятой. В JSON профиля им соответствуют массивы строк.</p>
+<h3 id="записи-acl">Записи ACL</h3>
+<table>
+<thead>
+<tr>
+<th>Вид записи</th>
+<th>Поля</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Виртуальный каталог</td>
+<td><code>alias</code>: логический URL каталога; <code>physicalPath</code>: путь на сервере 1С; <code>allowedRead</code>, <code>allowedWrite</code>: разрешение чтения и записи.</td>
+</tr>
+<tr>
+<td>COM-класс</td>
+<td><code>name</code>: имя записи; <code>fileName</code>: имя файла или представление моникера; <code>id</code>: UUID класса; <code>host</code>: компьютер COM-объекта. Доступность COM определяется серверной ОС.</td>
+</tr>
+<tr>
+<td>Внешняя компонента, внешний модуль</td>
+<td><code>name</code>: имя записи; <code>hash</code>: SHA-1 в Base64. В JSON требуется канонический Base64 для 20 байт хэша.</td>
+</tr>
+<tr>
+<td>Внешнее приложение</td>
+<td><code>name</code>, <code>wild</code>: имя записи и шаблон строки запуска.</td>
+</tr>
+<tr>
+<td>Интернет-ресурс</td>
+<td><code>name</code>, <code>protocol</code>, <code>url</code>, <code>port</code>: имя записи, протокол, адрес и порт ресурса.</td>
+</tr>
+<tr>
+<td>Общие поля</td>
+<td><code>descr</code>: описание; <code>access</code>: полный доступ или доступ по списку для соответствующего вида ACL.</td>
+</tr>
+</tbody>
+</table>
+<p>Серверные пути и строки запуска интерпретируются на сервере 1С. Путь к локальному RAC, RAS или приватному ключу интерпретируется на компьютере администратора.</p>
+<h3 id="требования-назначения-и-сервисы">Требования назначения и сервисы</h3>
+<table>
+<thead>
+<tr>
+<th>Поля</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>position</code></td>
+<td>Позиция требования в списке, начиная с нуля.</td>
+</tr>
+<tr>
+<td><code>object-type</code></td>
+<td>Идентификатор объекта требования назначения.</td>
+</tr>
+<tr>
+<td><code>infobase-name</code></td>
+<td>Имя информационной базы для требования или настройки сервиса. В требовании отсутствие значения распространяет его на все базы.</td>
+</tr>
+<tr>
+<td><code>service-name</code></td>
+<td>Имя сервиса в настройке сервиса.</td>
+</tr>
+<tr>
+<td><code>rule-type</code></td>
+<td><code>auto</code>: отсутствие правила; <code>always</code>: назначать только на данный сервер; <code>never</code>: не назначать на данный сервер.</td>
+</tr>
+<tr>
+<td><code>priority</code></td>
+<td>Приоритет требования назначения.</td>
+</tr>
+<tr>
+<td><code>service-data-dir</code></td>
+<td>Каталог данных сервиса на сервере. Изменение параметра не переносит файлы.</td>
+</tr>
+<tr>
+<td><code>main-only</code></td>
+<td>Признак сервиса менеджера: только на главном менеджере. Доступен для чтения.</td>
+</tr>
+</tbody>
+</table>
+<p>Сохранение определения требования или настройки сервиса не запускает автоматически команды <code>rule apply</code> и <code>service-setting apply</code>. Применение выполняется отдельно, если команда доступна выбранному RAC.</p>
+<h3 id="счётчики-и-ограничения-ресурсов">Счётчики и ограничения ресурсов</h3>
+<table>
+<thead>
+<tr>
+<th>Поля</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>collection-time</code></td>
+<td>Время накопления: число либо <code>current-call</code> для текущего вызова.</td>
+</tr>
+<tr>
+<td><code>group</code></td>
+<td>Тип группировки значений счётчика: <code>users</code> или <code>data-separation</code>.</td>
+</tr>
+<tr>
+<td><code>filter-type</code>, <code>filter</code></td>
+<td>Тип отбора (<code>all-selected</code>, <code>all-but-selected</code>, <code>all</code>) и его значение.</td>
+</tr>
+<tr>
+<td><code>counter</code></td>
+<td>Счётчик, используемый ограничением.</td>
+</tr>
+<tr>
+<td><code>action</code></td>
+<td>Действие ограничения: <code>none</code> без воздействия, <code>set-low-priority-thread</code> понижает приоритет потока, <code>interrupt-current-call</code> прерывает текущий вызов, <code>interrupt-session</code> прерывает сеанс.</td>
+</tr>
+<tr>
+<td><code>error-message</code></td>
+<td>Сообщение о превышении ограничения.</td>
+</tr>
+<tr>
+<td>Поля показателей и порогов</td>
+<td>Расход процессорного времени, памяти, обращений к СУБД и другие метрики, доступные выбранной платформе. Набор параметров и допустимые значения определяются справкой RAC. Если единица не указана в подсказке, уточните её в документации соответствующей версии платформы.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="сеансы-соединения-и-процессы">Сеансы, соединения и процессы</h3>
+<table>
+<thead>
+<tr>
+<th>Поля</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>session-id</code>, <code>conn-id</code></td>
+<td>Номер сеанса и соединения, отличающийся от идентификатора объекта.</td>
+</tr>
+<tr>
+<td><code>user-name</code>, <code>app-id</code>, <code>host</code></td>
+<td>Пользователь 1С, вид приложения и компьютер клиента.</td>
+</tr>
+<tr>
+<td><code>started-at</code>, <code>connected-at</code>, <code>last-active-at</code></td>
+<td>Начало сеанса или соединения и последняя активность.</td>
+</tr>
+<tr>
+<td><code>hibernate</code>, <code>running</code>, <code>is-enable</code></td>
+<td>Спящий сеанс, работающий процесс и признак включения процесса.</td>
+</tr>
+<tr>
+<td><code>pid</code>, <code>memory-size</code></td>
+<td>Идентификатор процесса ОС и возвращаемый платформой расход памяти.</td>
+</tr>
+</tbody>
+</table>
+<p>Свойства менеджеров, процессов, сервисов менеджеров, блокировок и двоичных хранилищ доступны для чтения. Для сеансов и соединений предусмотрены отдельные команды завершения и отключения. При очистке порог текущего вызова задаётся в секундах, порог сна в минутах. Для текущего вызова используется <code>call-duration-current</code>, а не накопленное время <code>call-duration-total</code>.</p>
+<h2 id="json-профилей">JSON профилей</h2>
+<p>JSON содержит полное состояние профиля и шести видов ACL. Фиксированного ограничения числа записей нет; объём ограничивается доступной памятью и возможностями платформы.</p>
+<p>Импорт создаёт профиль под указанным именем или обновляет существующий. Перед записью доступны различия. Для обновления требуется сохранить резервную копию. Записи ACL, отсутствующие в документе, удаляются; пустой <code>items</code> очищает записи соответствующего вида. Полный доступ <code>access=full</code> продолжает действовать и при пустом списке.</p>
+<p>Импорт выполняет несколько команд без общей транзакции. При ошибке kRASka пытается восстановить свои изменения с учётом параллельной работы других администраторов. Если восстановление не завершилось, требуется сверка состояния и загрузка резервной копии. Учётные данные в JSON профиля не входят.</p>
+<h2 id="границы-функциональности">Границы функциональности</h2>
+<table>
+<thead>
+<tr>
+<th>Область</th>
+<th>Условия и последствия</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Версии платформы</td>
+<td>Команды, поля и варианты значений определяются по справке выбранного RAC, включая ветки 8.3, 8.5 и более новые. Совместимость RAC/RAS и сервера определяется платформой 1С.</td>
+</tr>
+<tr>
+<td>Права</td>
+<td>Подключение к RAS не означает наличие прав на все кластеры и базы. Каждый запрос выполняется с реквизитами соответствующей области.</td>
+</tr>
+<tr>
+<td>COM</td>
+<td>Доступен в Windows. Предоставляет часть операций с кластерами, администраторами, серверами, базами, сеансами и требованиями назначения. Изменение ИБ через COM ограничено описанием; изменение существующего рабочего сервера, физическое создание ИБ, отключение соединений, профили и JSON, счётчики и ограничения ресурсов требуют RAC/RAS.</td>
+</tr>
+<tr>
+<td>Изменение объекта</td>
+<td>Форма учитывает введённые изменения. Для ACL, требований, счётчиков и ограничений команда может включать неизменённые части полного определения.</td>
+</tr>
+<tr>
+<td>Удаление ИБ</td>
+<td>Штатное снятие регистрации сохраняет данные СУБД. Физическое создание выполняется отдельной командой. При выполнении произвольных команд RAC последствия определяются переданными параметрами, включая разрушительные операции платформы.</td>
+</tr>
+<tr>
+<td>Групповые операции</td>
+<td>Завершение сеансов и отключение соединений выполняются последовательно, без общей транзакции. Перед действием запись перечитывается; если результат команды неизвестен, дальнейшие команды пакета прекращаются. Dry-Run не выполняет завершение сеансов.</td>
+</tr>
+<tr>
+<td>Расписание очистки</td>
+<td>Работает при открытом приложении, приостанавливается на время форм, выключено после перезапуска. Ошибка или отключение целевого сервера останавливают правило.</td>
+</tr>
+<tr>
+<td>Автообновление</td>
+<td>Периодически перечитывает текущий раздел. Индикаторы обновляются для выбранной базы, при ошибке чтения значение неизвестно. Для отображения внешних изменений повторно выберите базу или обновите её.</td>
+</tr>
+<tr>
+<td>Подключения</td>
+<td>Выполняются независимо. Изменение параметров работающего сервера требует переподключения. Закрытие карточки подключения не отменяет выполняющуюся попытку подключения.</td>
+</tr>
+<tr>
+<td>Портативный запуск</td>
+<td>.NET 8 и инструменты 1С устанавливаются отдельно. Каталог настроек и журнала должен быть доступен для записи. Шифрование паролей связано с пользовательским окружением.</td>
+</tr>
+</tbody>
+</table>
+<p>Для параметров, появившихся в другой версии платформы, используйте подсказку поля и справку выбранного RAC. Общая справка доступна командой <code>rac help</code>. Для предметной области используйте, например, <code>rac help cluster</code> или <code>rac help infobase</code>.</p>
+</main></div></body></html>

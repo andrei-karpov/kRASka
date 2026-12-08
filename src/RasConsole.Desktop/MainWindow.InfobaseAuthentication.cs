@@ -32,22 +32,26 @@ public partial class MainWindow
         tabs.Items.Add(propertiesTab); tabs.Items.Add(authTab); editor.Body.Children.Add(Ui.Text(selected.DisplayName + " · " + database, 12, true)); editor.Body.Children.Add(tabs);
         editor.Submit.IsEnabled = false;
         var status = Ui.Text("Чтение свойств…", 12, true); editor.Body.Children.Insert(1, status);
+        var lifetime = new CancellationTokenSource(); editor.Closing += (_, _) => lifetime.Cancel();
         Button read = null!; read = Ui.Button("Прочитать свойства", async (_, _) => await Load(true)); editor.Actions.Children.Insert(0, read);
         async Task Load(bool applyCredentials)
         {
-            read.IsEnabled = editor.Submit.IsEnabled = false; editor.IsBusy = true; editor.Error.Text = ""; status.Text = "Чтение свойств…";
+            if (editor.IsLoading || lifetime.IsCancellationRequested) return;
+            read.IsEnabled = editor.Submit.IsEnabled = false; editor.SetLoading(true); editor.Error.Text = ""; status.Text = "Чтение свойств…";
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             try
             {
                 if (applyCredentials)
                 {
                     await SaveAuthentication();
                 }
-                var record = await service.ReadAsync(Sections.Infobases, context with { Infobase = database }, selected);
+                var record = await service.ReadAsync(Sections.Infobases, context with { Infobase = database }, selected, lifetime.Token); lifetime.Token.ThrowIfCancellationRequested();
                 loaded(record); editor.ReloadValues(record); propertiesBody.Visibility = Visibility.Visible; propertiesTab.IsSelected = true; editor.Submit.IsEnabled = true;
                 status.Text = "Свойства прочитаны. Авторизация привязана к этой базе.";
             }
+            catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
             catch (Exception ex) { editor.Error.Text = ex.Message; status.Text = "Не удалось прочитать свойства. Уточните адрес, доступность сервера и параметры входа."; authTab.IsSelected = true; }
-            finally { read.IsEnabled = true; editor.IsBusy = false; }
+            finally { read.IsEnabled = true; editor.SetLoading(false); }
         }
         var started = false; editor.Loaded += async (_, _) => { if (started) return; started = true; await Load(false); };
     }

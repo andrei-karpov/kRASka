@@ -1,0 +1,26 @@
+using RasConsole.Core.Models;
+using RasConsole.Core.Platform;
+
+internal static class PropertyFormTests
+{
+    internal static void Run(Action<bool, string> check)
+    {
+        var slash = PropertySchema.Fields([new("kill-by-memory-with-dump", "<yes/no>", "")], new RacRecord { ["kill-by-memory-with-dump"] = "no" }, "cluster").Single(); check(slash.Boolean && slash.Value == "no", "vendor slash boolean syntax remains a checkbox");
+        var status = new InfobaseStatus(); check(status.SessionsDenied is null && status.ScheduledJobsDenied is null, "unread infobase states remain unknown"); status.Load(new RacRecord { ["sessions-deny"] = "on", ["scheduled-jobs-deny"] = "off" }); check(status.SessionsDenied == true && status.ScheduledJobsDenied == false, "infobase states interpret both restriction values independently"); status.Unavailable(); check(status.SessionsDenied is null && status.ScheduledJobsDenied is null, "read failure never presents a restriction as disabled");
+        var original = new RacRecord { ["name"] = "Profile", ["descr"] = "Описание", ["config"] = "1", ["crypto"] = "0" };
+        OptionSpec[] specs = [new("name", "<name>", "required"), new("descr", "<descr>", ""), new("config", "yes|no", ""), new("crypto", "yes|no", ""), new("right-extension", "yes|no", ""), new("pwd", "<pwd>", "")];
+        var fields = PropertySchema.Fields(specs, original, "name");
+        Dictionary<string,string> Values() => fields.Select(f => (f.Name, Value: f.Read(false, null))).Where(p => p.Value is not null).ToDictionary(p => p.Name, p => p.Value!);
+        check(Values().Count == 1 && Values()["name"] == "Profile", "property save omits unchanged optional fields and untouched password");
+        fields.Single(f => f.Name == "descr").Change(""); fields.Single(f => f.Name == "config").Change("no");
+        check(Values()["descr"] == "" && Values()["config"] == "no" && !Values().ContainsKey("crypto"), "cleared text and true to false are explicit changes");
+        check(fields.Single(f => f.Name == "right-extension").Value is null && !Values().ContainsKey("right-extension"), "missing boolean remains unknown and is not written as false");
+        fields.Single(f => f.Name == "right-extension").Change("no"); check(Values()["right-extension"] == "no", "explicit false for an unknown boolean is preserved");
+        fields.Single(f => f.Name == "pwd").Change(""); check(Values().ContainsKey("pwd"), "explicit password clear differs from untouched empty input");
+        foreach (var field in fields) field.Load(original);
+        check(Values().Count == 1, "rereading properties resets the change baseline");
+        var created = PropertySchema.Fields(specs, null, "name"); check(created.Single(f => f.Name == "config").Value is null, "new optional boolean inherits the platform default until specified");
+        var unknown = PropertySchema.Fields([new("future-option", "<value>", "")], original, "name", "profile").Single(); check(unknown.Group == "Дополнительно", "new platform fields remain available in additional properties");
+        var port = PropertySchema.Fields([new("port", "<port>", "")], new RacRecord { ["port"] = "1541" }, "id").Single(); port.Change("70000"); bool rejected = false; try { port.Read(false, null); } catch (ArgumentException) { rejected = true; } check(rejected, "compact editor validates port bounds");
+    }
+}

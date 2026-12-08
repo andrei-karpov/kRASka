@@ -120,8 +120,8 @@ internal static class OperatorUiChecks
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ru-RU");
             var editor = new EditorDialog(main, "Предпросмотр", [new("name", "<name>", "required"), new("timeout", "<seconds>", "required"), new("pwd", "<password>", "")], null, "name", values => { savedValues = values; return Task.CompletedTask; }, preview: values => { previewValues = values; return CommandTools.Preview(service.Settings, ["test", "update"], values); }, variables: new Dictionary<string, string> { ["base"] = "TestBase" });
-            var opened = editor.ShowAsync(); var inputs = editor.Body.Children.OfType<StackPanel>().ToArray(); inputs[0].Children.OfType<TextBox>().Single().Text = "${base}"; inputs[1].Children.OfType<TextBox>().Single().Text = "1,5";
-            inputs[2].Children.OfType<DockPanel>().Single().Children.OfType<CheckBox>().Single().IsChecked = true; inputs[2].Children.OfType<PasswordBox>().Single().Password = "${base}";
+            var opened = editor.ShowAsync(); ((TextBox)editor.Form.FieldInput("name")).Text = "${base}"; ((TextBox)editor.Form.FieldInput("timeout")).Text = "1,5";
+            ((PasswordBox)editor.Form.FieldInput("pwd")).Password = "${base}";
             var previewPanel = (StackPanel)editor.Body.Children.OfType<Expander>().Single().Content; previewPanel.Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             check(previewValues?.GetValueOrDefault("timeout") == "1.5" && previewValues.GetValueOrDefault("name") == "TestBase" && !previewPanel.Children.OfType<TextBox>().Single().Text.Contains("${base}", StringComparison.Ordinal), "preview expands variables normalizes decimal input and masks the literal password");
             editor.Submit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); await opened;

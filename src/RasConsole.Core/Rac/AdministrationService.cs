@@ -63,11 +63,11 @@ public sealed class AdministrationService(IRacTransport transport, PlatformCapab
         if (supported.ContainsKey("agent-user")) Set("agent-key", Settings.AgentKey, true);
         Set("cluster-user", Settings.ClusterUser); Set("cluster-pwd", Settings.ClusterPassword);
         if (supported.ContainsKey("cluster-user")) Set("cluster-key", Settings.ClusterKey, true);
+        }
         var authContext = context with { Cluster = fields?.GetValueOrDefault("cluster") ?? context.Cluster, Infobase = fields?.GetValueOrDefault("infobase") ?? context.Infobase };
         var database = InfobaseAuthentication?.Invoke(authContext);
-        Set("infobase-user", InfobaseAuthentication is null ? Settings.InfobaseUser : database?.UserName);
-        Set("infobase-pwd", InfobaseAuthentication is null ? Settings.InfobasePassword : database?.Password);
-        }
+        Set("infobase-user", InfobaseAuthentication is null ? Settings.UseWindowsAuthentication ? null : Settings.InfobaseUser : database?.UserName);
+        Set("infobase-pwd", InfobaseAuthentication is null ? Settings.UseWindowsAuthentication ? null : Settings.InfobasePassword : database?.Password);
         if (fields is not null)
             foreach (var pair in fields)
             {

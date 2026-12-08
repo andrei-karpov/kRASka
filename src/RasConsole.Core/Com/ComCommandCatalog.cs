@@ -57,7 +57,7 @@ public static class ComCommandCatalog
         { Add(mode + " admin list"); Add(mode + " admin register", ["name", "descr", "auth", "os-user", "pwd"]); Add(mode + " admin remove", ["name"]); }
         Add("server list"); Add("server info");
         Add("server insert", Fields["server"].Keys); Add("server remove");
-        Add("infobase summary list"); Add("infobase update", ["descr"]);
+        Add("infobase summary list"); Add("infobase info", ["infobase-user", "infobase-pwd"]); Add("infobase update", ["descr"]);
         foreach (var mode in new[] { "manager", "process", "session", "connection", "lock", "service" }) Add(mode + " list");
         Add("session terminate", ["session", "error-message"]);
         Add("rule list"); Add("rule info", ["rule"]);

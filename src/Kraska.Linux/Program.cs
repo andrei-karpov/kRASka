@@ -16,6 +16,11 @@ public sealed class App : Application
     {
         RequestedThemeVariant = ThemeVariant.Dark;
         Styles.Add(new FluentTheme());
+        var light = new Avalonia.Controls.ResourceDictionary();
+        foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "ComboBoxBackground", "ComboBoxBackgroundPointerOver" }) light[key] = Avalonia.Media.Brushes.White;
+        foreach (var key in new[] { "TextControlBorderBrush", "ComboBoxBorderBrush" }) light[key] = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7B8DA5"));
+        light["TextControlForeground"] = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#152039"));
+        Resources.ThemeDictionaries[ThemeVariant.Light] = light;
         Resources["SystemAccentColor"] = Avalonia.Media.Color.Parse("#D9763B");
         Resources["SystemAccentColorLight1"] = Avalonia.Media.Color.Parse("#F5AD70");
         Resources["SystemAccentColorDark1"] = Avalonia.Media.Color.Parse("#B75E2D");

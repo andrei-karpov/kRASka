@@ -45,7 +45,21 @@ public static class ConsolePresentation
         return panel;
     }
     public static string Kind(SectionSpec section) => section.ListCommand.StartsWith("profile acl ", StringComparison.Ordinal) ? "folder" : section.Mode;
-    public static string HeaderText(TreeViewItem item) => item.Header is StackPanel p ? p.Children.OfType<TextBlock>().FirstOrDefault()?.Text ?? "" : item.Header?.ToString() ?? "";
+    public static string HeaderText(TreeViewItem item) => item.Header is FrameworkElement { Tag: string title } ? title : item.Header is StackPanel p ? p.Children.OfType<TextBlock>().FirstOrDefault()?.Text ?? "" : item.Header?.ToString() ?? "";
+
+    public static FrameworkElement InfobaseHeader(string title, InfobaseStatus state)
+    {
+        var panel = new StackPanel { Tag = title, DataContext = state };
+        panel.Children.Add(TreeHeader(title, "infobase"));
+        var caption = new TextBlock { Text = "Блокировки", FontSize = 10, Margin = new(22, 2, 0, 0) }; caption.SetResourceReference(TextBlock.ForegroundProperty,"Muted"); panel.Children.Add(caption);
+        foreach (var (label, property) in new[] { ("Задания", nameof(state.ScheduledJobsDenied)), ("Сеансы", nameof(state.SessionsDenied)) })
+        {
+            var flag = new CheckBox { Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, FontSize = 11, MaxWidth = 230 }, IsThreeState = true, IsHitTestVisible = false, Focusable = false, Margin = new(22, 2, 0, 0), MinHeight = 18, Padding = new(0) };
+            flag.SetBinding(CheckBox.IsCheckedProperty, new Binding(property) { Mode = BindingMode.OneWay }); panel.Children.Add(flag);
+            System.Windows.Automation.AutomationProperties.SetName(flag, property == nameof(state.ScheduledJobsDenied) ? "Блокировка заданий включена" : "Блокировка начала сеансов включена");
+        }
+        panel.SetBinding(FrameworkElement.ToolTipProperty, new Binding(nameof(state.Details))); return panel;
+    }
 
     public static DataGridTemplateColumn NameColumn(string field, string label)
     {
