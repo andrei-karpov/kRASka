@@ -6,5 +6,7 @@ workspace.json
 logs/
 startup-error.txt
 *.user
+site/
+.cache/
 
 
