@@ -330,8 +330,10 @@ public partial class MainWindow : Window
         menu.Items.Add(new Separator()); Add("Обновить", admin is not null, Refresh_Click);
         menu.Items.Add(new Separator());
         Add("Копировать значение", Records.CurrentCell.Column is not null && Records.SelectedItem is DataRowView, (_, _) => { if (Records.SelectedItem is DataRowView value && Records.CurrentCell.Column is { } column) Clipboard.SetText(value[column.SortMemberPath]?.ToString() ?? ""); });
-        Add(ShowingCounterValues ? "Копировать потребителя" : "Копировать идентификатор", Selected() is not null && current is not null, (_, _) => Clipboard.SetText(ShowingCounterValues && Records.SelectedItem is DataRowView value ? ((RacRecord)value.Row["__record"]).Get("object") : Selected()?.Get(current!.Section.Key) ?? ""));
-        Add("Копировать строку JSON", Selected() is not null, (_, _) => Clipboard.SetText(JsonSerializer.Serialize(ShowingCounterValues && Records.SelectedItem is DataRowView value ? value.Row["__record"] : Selected(), new JsonSerializerOptions { WriteIndented = true })));
+        var copyRecord = ShowingCounterValues ? Records.SelectedItem is DataRowView value ? value.Row["__record"] as RacRecord : null : Selected();
+        var copyKey = ShowingCounterValues ? "object" : current?.Section.Key ?? "";
+        Add(ShowingCounterValues ? "Копировать потребителя" : "Копировать идентификатор", !string.IsNullOrEmpty(copyRecord?.Get(copyKey)), (_, _) => Clipboard.SetText(copyRecord!.Get(copyKey)));
+        Add("Копировать строку JSON", copyRecord is not null, (_, _) => Clipboard.SetText(JsonSerializer.Serialize(copyRecord, new JsonSerializerOptions { WriteIndented = true })));
         if (ProfileActionsMenu.Visibility == Visibility.Visible)
         { menu.Items.Add(new Separator()); Add("Сохранить профиль в JSON…", ExportButton.IsEnabled, Export_Click); Add("Загрузить профиль из JSON…", ImportButton.IsEnabled, Import_Click); }
     }

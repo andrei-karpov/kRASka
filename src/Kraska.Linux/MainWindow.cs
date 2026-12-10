@@ -72,7 +72,7 @@ public sealed partial class MainWindow : Window
         var stateIndex = Array.IndexOf(args, "--state"); directory = stateIndex >= 0 && stateIndex + 1 < args.Length ? Path.GetFullPath(args[stateIndex + 1]) : AppContext.BaseDirectory;
         Directory.CreateDirectory(directory); preferencesFile = Path.Combine(directory, "workspace.json");
         preferences = OperatorPreferences.Load(preferencesFile); vault = new(preferences); journal = new(Path.Combine(directory, "logs"));
-        Title = "kRASka · 1.12.0"; Width = 1440; Height = 900; MinWidth = 1000; MinHeight = 620; FontSize = 13;
+        Title = "kRASka · 1.12.1"; Width = 1440; Height = 900; MinWidth = 1000; MinHeight = 620; FontSize = 13;
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://kRASka.Linux/Assets/kraska-logo.png")));
         Application.Current!.RequestedThemeVariant = ReadTheme() == "Light" ? ThemeVariant.Light : ThemeVariant.Dark;
         void Paint() { var light = ActualThemeVariant == ThemeVariant.Light; Background = new SolidColorBrush(Color.Parse(light ? "#F3F6FB" : "#111319")); Foreground = new SolidColorBrush(Color.Parse(light ? "#152039" : "#F1F3F8")); grid.Background = new SolidColorBrush(Color.Parse(light ? "#FFFFFF" : "#191C24")); tree.Background = Background; foreach (var card in overlay.Children.OfType<Border>()) PaintCard(card); }
@@ -120,6 +120,8 @@ public sealed partial class MainWindow : Window
     { var id = current?.ServerId; if (string.IsNullOrEmpty(id)) id = Selected()?.Get("server-id"); return preferences.Connections.FirstOrDefault(c => c.Id == id); }
     private readonly SemaphoreSlim preferencesLock = new(1);
     private async Task SavePreferences() { await preferencesLock.WaitAsync().ConfigureAwait(false); try { await preferences.SaveAsync(preferencesFile).ConfigureAwait(false); } finally { preferencesLock.Release(); } }
+    private IReadOnlyList<RacRecord> ServerRows(string serverId) => preferences.Connections.Where(p => serverId.Length == 0 || p.Id == serverId)
+        .Select(p => new RacRecord { ["name"] = p.Name, ["address"] = p.Settings.Endpoint, ["state"] = attempts.ContainsKey(p.Id) ? "Подключение…" : connections.ContainsKey(p.Id) ? "Подключён" : "Не подключён", ["platform"] = connections.GetValueOrDefault(p.Id)?.Service.Capabilities.Version ?? Path.GetFileName(Path.GetDirectoryName(p.Settings.RacPath)) ?? "", ["server-id"] = p.Id }).ToArray();
     private void ServerTree()
     {
         var root = roots.FirstOrDefault(); if (root is null) { root = new Nav("Центральные серверы 1С"); roots.Add(root); }
@@ -137,14 +139,14 @@ public sealed partial class MainWindow : Window
             else branch.Children.Clear();
         }
         if (current is null || current.ServerId.Length > 0 && !connections.ContainsKey(current.ServerId) && current.Section is not null || current.ServerId.Length > 0 && preferences.Connections.All(p => p.Id != current.ServerId)) tree.SelectedItem = root;
-        else if (IsServerView) { records = preferences.Connections.Where(p => current.ServerId.Length == 0 || p.Id == current.ServerId).Select(p => new RacRecord { ["name"] = p.Name, ["address"] = p.Settings.Endpoint, ["state"] = connections.ContainsKey(p.Id) ? "Подключён" : "Не подключён", ["server-id"] = p.Id }).ToArray(); BindRecords(); }
+        else if (IsServerView) { records = ServerRows(current.ServerId); BindRecords(); }
     }
     private async Task Refresh()
     {
         if (current is null || writing) return; var node = current; reading?.Cancel(); reading = null;
         if (node.Section is null)
         {
-            records = preferences.Connections.Where(p => node.ServerId.Length == 0 || p.Id == node.ServerId).Select(p => new RacRecord { ["name"] = p.Name, ["address"] = p.Settings.Endpoint, ["state"] = attempts.ContainsKey(p.Id) ? "Подключение…" : connections.ContainsKey(p.Id) ? "Подключён" : "Не подключён", ["platform"] = connections.GetValueOrDefault(p.Id)?.Service.Capabilities.Version ?? Path.GetFileName(Path.GetDirectoryName(p.Settings.RacPath)) ?? "", ["server-id"] = p.Id }).ToArray(); BindRecords(); return;
+            records = ServerRows(node.ServerId); BindRecords(); return;
         }
         if (Service is not { } service) return; using var source = new CancellationTokenSource(); reading = source; refreshing = true; status.Text = "Чтение: " + node.Caption;
         try

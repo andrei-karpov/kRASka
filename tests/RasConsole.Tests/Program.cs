@@ -100,10 +100,13 @@ try
         var counter = Sections.ClusterSections.Single(s => s.Mode == "counter"); var limit = Sections.ClusterSections.Single(s => s.Mode == "limit");
         async Task<RacRecord> Create(SectionSpec section, Dictionary<string, string> values)
         { await svc.SaveAsync(section, ctx, null, values); var row = (await svc.ListAsync(section, ctx)).Single(r => r.Get("name") == values["name"]); return await svc.ReadAsync(section, ctx, row); }
-        var c = await Create(counter, new() { { "name", prefix + "Counter" }, { "collection-time", "60" }, { "group", "users" }, { "filter-type", "all" }, { "filter", "" } });
+        var c = await Create(counter, new() { { "name", prefix + "Counter" }, { "collection-time", "60" }, { "group", "users" }, { "filter-type", "all" }, { "filter", "" }, { "duration", "analyze" }, { "memory", "not-analyze" } });
         try
         {
             Check(c.Get("filter-type") == "all", "runtime counter create and full info");
+            var counterFields = PropertySchema.Fields(cap.OptionsFor("counter update").Values, c, "name", "counter");
+            Check(counterFields.Single(f=>f.Name=="duration").Value=="analyze"&&counterFields.Single(f=>f.Name=="memory").Value=="not-analyze", "runtime counter flags load as boolean states");
+            Check((await svc.ReadCounterValuesAsync(ctx,c)).Count==0,"runtime counter values support an empty isolated cluster");
             await svc.SaveAsync(counter, ctx, c, new Dictionary<string, string> { { "name", c.Get("name") }, { "collection-time", "60" }, { "group", "users" }, { "filter-type", "all" }, { "filter", "" }, { "descr", "Обновлённый счётчик" } });
             Check((await svc.ReadAsync(counter, ctx, c)).Get("descr") == "Обновлённый счётчик", "runtime counter update");
             var l = await Create(limit, new() { { "name", prefix + "Limit" }, { "action", "none" }, { "counter", c.Get("name") }, { "duration", "120" } });

@@ -16,6 +16,7 @@ public sealed partial class MainWindow
     {
         string? Argument(string name) { var index = Array.IndexOf(arguments, name); return index >= 0 && index + 1 < arguments.Length ? arguments[index + 1] : null; }
 #if DEBUG
+        if (Argument("--servers-output") is { } serverOutput) { await CheckServers(serverOutput); return; }
         if (Argument("--counters-output") is { } counterOutput) { await CheckCounters(counterOutput, Argument("--fixtures")!); return; }
         if (Argument("--properties-output") is { } propertyOutput) { await CheckProperties(propertyOutput, Argument("--fixtures")!); return; }
 #endif
@@ -30,6 +31,8 @@ public sealed partial class MainWindow
             {
                 var server = new ConnectionBookmark { Name = "Локальный кластер", Settings = new() { RacPath = rac, Endpoint = Argument("--endpoint") ?? "localhost:2545" } };
                 preferences.Connections.Add(server); await ConnectServer(server, server.Settings, s => status.Text = s);
+                checks["serverConnectedState"] = records.Single(r=>r.Get("server-id")==server.Id).Get("state")=="Подключён";
+                if(checks["serverConnectedState"] is not true) throw new InvalidOperationException("Completed connection remained pending in the server list.");
                 var service = connections[server.Id].Service; checks["commands"] = service.Capabilities.Commands.Count;
                 var clusters = await service.ListAsync(Sections.Clusters, new()); checks["clusters"] = clusters.Count;
                 var list = roots[0].Children.Single(n => n.ServerId == server.Id).Children[0]; tree.SelectedItem = list; await Refresh();

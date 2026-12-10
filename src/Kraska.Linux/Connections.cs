@@ -84,6 +84,7 @@ public sealed partial class MainWindow
         var host = connections.Values.Select(c => c.Host).FirstOrDefault(h => h.Matches(candidate)) ?? new RasHost(); pendingHosts[profile.Id] = host;
         try
         {
+            ServerTree();
             progress("Чтение возможностей RAC…");
             if (PlatformDiscovery.MissingComponent(candidate.RacPath) is { } missing) throw new InvalidOperationException(missing);
             if (candidate.LaunchLocalRas && !host.Running) { progress("Запуск локального RAS…"); await host.StartAsync(candidate, source.Token); }
@@ -110,7 +111,7 @@ public sealed partial class MainWindow
             ServerTree(); status.Text = "Подключено: " + profile.Name;
         }
         catch { if (!connections.Values.Any(c => ReferenceEquals(c.Host, host)) && !pendingHosts.Any(p => p.Key != profile.Id && ReferenceEquals(p.Value, host))) host.Dispose(); throw; }
-        finally { attempts.Remove(profile.Id); pendingHosts.Remove(profile.Id); }
+        finally { attempts.Remove(profile.Id); pendingHosts.Remove(profile.Id); if(!closing)ServerTree(); }
     }
     private async Task ConnectSelected()
     {
