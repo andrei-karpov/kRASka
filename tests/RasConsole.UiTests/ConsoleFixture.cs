@@ -6,6 +6,9 @@ using RasConsole.Core.Rac;
 
 internal sealed class ConsoleFixture : IRacTransport
 {
+    public int CounterValueReads { get; private set; }
+    public string LastCounter { get; private set; } = "";
+    public static readonly RacRecord[] Counters = [new() { ["name"]="Потребление по пользователям",["descr"]="Значения по потребителям",["collection-time"]="60000",["group"]="users",["filter-type"]="all",["filter"]="",["duration"]="analyze",["cpu-time"]="analyze" },new() { ["name"]="Счётчик без потребителей",["collection-time"]="60000",["group"]="users",["filter-type"]="all",["filter"]="" }];
     public const string ClusterId = "11111111-2222-3333-4444-555555555555";
     public IReadOnlyList<RacRecord> Clusters { get; } =
     [
@@ -22,8 +25,12 @@ internal sealed class ConsoleFixture : IRacTransport
     {
         cancellationToken.ThrowIfCancellationRequested();
         var path = string.Join(' ', command.Where(c => !c.StartsWith("--", StringComparison.Ordinal)));
+        if(path=="counter values") { CounterValueReads++; LastCounter=options!["counter"]; }
         RacRecord[] rows = path switch
         {
+            "counter list" => Counters,
+            "counter info" => [Counters.Single(c=>c.Get("name")==options!["counter"])],
+            "counter values" => LastCounter==Counters[1].Get("name") ? [] : [new() { ["object"]="infobase=accounting;user=Оператор",["duration"]=(900+CounterValueReads).ToString(),["cpu-time"]="12",["memory"]="1048576",["number-of-sessions"]="2" },new() { ["object"]="infobase=accounting;user=Администратор",["duration"]="10000",["cpu-time"]="100",["memory"]="2097152",["number-of-sessions"]="1" }],
             "cluster list" => Clusters.ToArray(),
             "infobase summary list" => [
                 new(){["infobase"]="21111111-2222-3333-4444-555555555555",["name"]="Зарплата и управление персоналом",["descr"]="Рабочая информационная база",["dbms"]="PostgreSQL",["db-server"]="db-hrm-01",["db-name"]="hrm",["security-profile-name"]="Типовой профиль"},

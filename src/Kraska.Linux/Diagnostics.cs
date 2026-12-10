@@ -16,6 +16,7 @@ public sealed partial class MainWindow
     {
         string? Argument(string name) { var index = Array.IndexOf(arguments, name); return index >= 0 && index + 1 < arguments.Length ? arguments[index + 1] : null; }
 #if DEBUG
+        if (Argument("--counters-output") is { } counterOutput) { await CheckCounters(counterOutput, Argument("--fixtures")!); return; }
         if (Argument("--properties-output") is { } propertyOutput) { await CheckProperties(propertyOutput, Argument("--fixtures")!); return; }
 #endif
         if (Argument("--smoke-output") is not { } output) return;

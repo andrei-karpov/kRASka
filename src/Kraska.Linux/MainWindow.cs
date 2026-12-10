@@ -72,7 +72,7 @@ public sealed partial class MainWindow : Window
         var stateIndex = Array.IndexOf(args, "--state"); directory = stateIndex >= 0 && stateIndex + 1 < args.Length ? Path.GetFullPath(args[stateIndex + 1]) : AppContext.BaseDirectory;
         Directory.CreateDirectory(directory); preferencesFile = Path.Combine(directory, "workspace.json");
         preferences = OperatorPreferences.Load(preferencesFile); vault = new(preferences); journal = new(Path.Combine(directory, "logs"));
-        Title = "kRASka · 1.11.2"; Width = 1440; Height = 900; MinWidth = 1000; MinHeight = 620; FontSize = 13;
+        Title = "kRASka · 1.12.0"; Width = 1440; Height = 900; MinWidth = 1000; MinHeight = 620; FontSize = 13;
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://kRASka.Linux/Assets/kraska-logo.png")));
         Application.Current!.RequestedThemeVariant = ReadTheme() == "Light" ? ThemeVariant.Light : ThemeVariant.Dark;
         void Paint() { var light = ActualThemeVariant == ThemeVariant.Light; Background = new SolidColorBrush(Color.Parse(light ? "#F3F6FB" : "#111319")); Foreground = new SolidColorBrush(Color.Parse(light ? "#152039" : "#F1F3F8")); grid.Background = new SolidColorBrush(Color.Parse(light ? "#FFFFFF" : "#191C24")); tree.Background = Background; foreach (var card in overlay.Children.OfType<Border>()) PaintCard(card); }
@@ -112,6 +112,8 @@ public sealed partial class MainWindow : Window
     { var button = Ui.Button(symbol, async () => { try { await click(); } catch (Exception ex) { status.Text = ex.Message; } }); button.Width = 32; button.Margin = new(0, 0, 4, 0); ToolTip.SetTip(button, tooltip); Avalonia.Automation.AutomationProperties.SetName(button, tooltip); return button; }
     private string ReadTheme() { try { var file = Path.Combine(directory, "settings.json"); return File.Exists(file) ? JsonSerializer.Deserialize<ConnectionSettings>(File.ReadAllText(file))?.Theme ?? "Dark" : "Dark"; } catch (JsonException) { return "Dark"; } }
     private bool IsServerView => current?.Section is null;
+    private bool ShowingCounterValues => current?.Section == Sections.Counters && current.Record is not null && Service?.Capabilities.Supports(Sections.CounterValues.ListCommand) == true;
+    private string GridRowKey(RacRecord row) => ShowingCounterValues ? row.Get("object") is { Length: > 0 } key ? key : JsonSerializer.Serialize(row) : row.Get(current?.Section?.Key ?? "server-id");
     private AdministrationService? Service => current is null ? null : connections.GetValueOrDefault(current.ServerId)?.Service;
     private RacRecord? Selected() => current?.Record ?? grid.SelectedItem as RacRecord;
     private ConnectionBookmark? SelectedServer()
@@ -147,6 +149,13 @@ public sealed partial class MainWindow : Window
         if (Service is not { } service) return; using var source = new CancellationTokenSource(); reading = source; refreshing = true; status.Text = "Чтение: " + node.Caption;
         try
         {
+            if (node.Section == Sections.Counters && node.Record is not null && service.Capabilities.Supports(Sections.CounterValues.ListCommand))
+            {
+                if (service.Transport is ReadCacheTransport counterCache) counterCache.Invalidate();
+                var values = await service.ReadCounterValuesAsync(node.Context, node.Record, source.Token);
+                if (source.IsCancellationRequested || !ReferenceEquals(current, node)) return;
+                records = values; BindRecords(); status.Text = "Потребителей: " + records.Count + " · " + node.Record.DisplayName; return;
+            }
             if (node.Record is not null) { node.Restrictions?.BeginRead(); if (node.Restrictions is not null && service.Transport is ReadCacheTransport cache) cache.Invalidate(); var row = await service.ReadAsync(node.Section, node.Context, node.Record, source.Token); if (source.IsCancellationRequested || !ReferenceEquals(current, node)) { if (!ReferenceEquals(current,node)) node.Restrictions?.Unavailable(); return; } node.Restrictions?.Load(row); records = [row]; BindRecords(); status.Text = "Свойства: " + node.Record.DisplayName; return; }
             var rows = await service.ListAsync(node.Section, node.Context, source.Token); if (source.IsCancellationRequested || !ReferenceEquals(current, node)) return;
             if (node.Section.Mode == "session") { var bases = await service.ListAsync(Sections.Infobases, node.Context with { Infobase = null }, source.Token); foreach (var row in rows) row["infobase-name"] = bases.FirstOrDefault(b => b.Get("infobase") == row.Get("infobase"))?.Get("name") ?? row.Get("infobase"); if (source.IsCancellationRequested || !ReferenceEquals(current, node)) return; }
@@ -160,6 +169,8 @@ public sealed partial class MainWindow : Window
             { node.Children.Clear(); foreach (var row in rows) { var profile = new Nav(row.DisplayName, node.ServerId, node.Section, node.Context with { Profile = row.Get("name") }, row); foreach (var kind in ProfileDocument.Kinds.Where(k => service.Capabilities.Supports(Sections.Acl(k).ListCommand))) profile.Children.Add(new(Sections.Acl(kind).Title, node.ServerId, Sections.Acl(kind), profile.Context)); node.Children.Add(profile); } }
             else if (node.Section == Sections.Servers)
             { node.Children.Clear(); foreach (var row in rows) { var server = new Nav(row.DisplayName, node.ServerId, node.Section, node.Context with { Server = row.Get("server") }, row); foreach (var section in new[] { Sections.Rules, Sections.ServiceSettings }.Where(s => service.Capabilities.Supports(s.ListCommand))) server.Children.Add(new(section.Title, node.ServerId, section, server.Context)); node.Children.Add(server); } }
+            else if (node.Section == Sections.Counters)
+            { node.Children.Clear(); foreach (var row in rows) node.Children.Add(new(row.DisplayName, node.ServerId, node.Section, node.Context, row)); }
             records = node.Record is null ? rows : [await service.ReadAsync(node.Section, node.Context, node.Record, source.Token)]; BindRecords(); status.Text = "Прочитано: " + records.Count + " · " + service.Capabilities.Version;
         }
         catch (OperationCanceledException) { if (ReferenceEquals(reading,source) || !ReferenceEquals(current,node)) node.Restrictions?.Unavailable(); }
@@ -169,17 +180,34 @@ public sealed partial class MainWindow : Window
     private void BindRecords()
     {
         var filtered = records.Where(r => (string.IsNullOrEmpty(search.Text) || r.Values.Any(v => v.Contains(search.Text, StringComparison.OrdinalIgnoreCase))) && (current?.Section?.Mode != "session" || sessionFilter.Matches(r, r.Get("infobase-name")))).ToArray();
-        var names = records.SelectMany(r => r.Keys).Where(k => k != "server-id").Distinct().OrderBy(k => k == "name" ? 0 : k == "descr" ? 1 : k == current?.Section?.Key ? 100 : 10).ToArray();
-        var selected = grid.SelectedItems.OfType<RacRecord>().Select(r => r.Get(current?.Section?.Key ?? "server-id")).ToHashSet();
-        if (!columns.SequenceEqual(names)) { columns = names; grid.Columns.Clear(); foreach (var name in names) grid.Columns.Add(new DataGridTextColumn { Header = Ui.Label(name), Binding = new Binding(".") { Converter = new FuncValueConverter<RacRecord, string>(r => r?.Get(name) ?? "") }, CustomSortComparer = Comparer<RacRecord>.Create((a, b) => CompareField(a, b, name)), Width = new DataGridLength(name == "name" ? 240 : 160) }); }
-        if (preferences.Grids.TryGetValue(GridKey, out var saved)) for (var i = 0; i < columns.Length; i++) { grid.Columns[i].IsVisible = !saved.Hidden.Contains(columns[i]); if (saved.Widths.TryGetValue(columns[i], out var width)) grid.Columns[i].Width = new DataGridLength(Math.Max(40, width)); }
-        grid.ItemsSource = new DataGridCollectionView(filtered); foreach (var row in filtered) if (selected.Contains(row.Get(current?.Section?.Key ?? "server-id"))) grid.SelectedItems.Add(row); UpdateButtons();
+        var names = records.SelectMany(r => r.Keys).Where(k => k != "server-id").Distinct().OrderBy(k => ShowingCounterValues && k == "object" ? -1 : k == "name" ? 0 : k == "descr" ? 1 : k == current?.Section?.Key ? 100 : 10).ToArray();
+        var selected = grid.SelectedItems.OfType<RacRecord>().Select(GridRowKey).ToHashSet();
+        if (!columns.SequenceEqual(names))
+        {
+            columns = names; grid.Columns.Clear();
+            foreach (var name in names)
+            {
+                var consumer = ShowingCounterValues && name == "object";
+                var label = consumer ? "Потребитель" : Ui.Label(name);
+                var header = new TextBlock { Text=label,TextTrimming=TextTrimming.CharacterEllipsis };ToolTip.SetTip(header,label+" ("+name+")");
+                DataGridColumn column;
+                if (consumer)
+                    column = new DataGridTemplateColumn { MinWidth=280, Width=new DataGridLength(1,DataGridLengthUnitType.Star), CellTemplate=new FuncDataTemplate<RacRecord>((record,_)=>
+                    { var value=record?.Get(name)??"";var text=new TextBlock { Text=value,TextTrimming=TextTrimming.CharacterEllipsis,TextWrapping=TextWrapping.NoWrap,VerticalAlignment=VerticalAlignment.Center };ToolTip.SetTip(text,value);return text; }) };
+                else column = new DataGridTextColumn { Binding = new Binding(".") { Converter = new FuncValueConverter<RacRecord, string>(r => r?.Get(name) ?? "") },Width=new DataGridLength(name=="name"?240:160) };
+                column.Header=header;column.CustomSortComparer=Comparer<RacRecord>.Create((a,b)=>CompareField(a,b,name));grid.Columns.Add(column);
+            }
+        }
+        if (preferences.Grids.TryGetValue(GridKey, out var saved)) for (var i = 0; i < columns.Length; i++) { grid.Columns[i].IsVisible = !saved.Hidden.Contains(columns[i]); if(saved.Stretch.Contains(columns[i]))grid.Columns[i].Width=new DataGridLength(1,DataGridLengthUnitType.Star);else if (saved.Widths.TryGetValue(columns[i], out var width)) grid.Columns[i].Width = new DataGridLength(Math.Max(40, width)); }
+        grid.ItemsSource = new DataGridCollectionView(filtered); foreach (var row in filtered) if (selected.Contains(GridRowKey(row))) grid.SelectedItems.Add(row); UpdateButtons();
     }
     private void UpdateButtons()
     {
         var service = Service; var section = current?.Section; var selected = Selected();
         create.IsEnabled = IsServerView || section?.CreateCommand is { } add && service?.Capabilities.Supports(add) == true;
         edit.IsEnabled = IsServerView ? SelectedServer() is not null : selected is not null;
+        ToolTip.SetTip(edit, ShowingCounterValues ? "Свойства счётчика" : "Свойства");
+        ToolTip.SetTip(remove, ShowingCounterValues ? "Удалить счётчик" : "Удалить / завершить");
         remove.IsEnabled = IsServerView ? SelectedServer() is not null : selected is not null && section?.DeleteCommand is { } drop && service?.Capabilities.Supports(drop) == true;
         copy.IsVisible = connect.IsVisible = IsServerView; copy.IsEnabled = connect.IsEnabled = SelectedServer() is not null;
         exportJson.IsVisible = importJson.IsVisible = section == Sections.Profiles; exportJson.IsEnabled = selected is not null && service is not null; importJson.IsEnabled = service is not null;

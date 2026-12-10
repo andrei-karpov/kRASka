@@ -20,6 +20,7 @@ public sealed class GridPreferences
     public List<string> Order { get; set; } = [];
     public List<string> Hidden { get; set; } = [];
     public Dictionary<string, double> Widths { get; set; } = [];
+    public List<string> Stretch { get; set; } = [];
     public string Sort { get; set; } = "";
 }
 public sealed class OperatorPreferences

@@ -78,7 +78,8 @@ public sealed partial class MainWindow
         }
         finally { CardClosed -= CancelRead; }
     }
-    private IReadOnlyList<RacRecord> SelectedRows() => current?.Record is { } record ? [record] : grid.SelectedItems.OfType<RacRecord>().ToArray();
+    private IReadOnlyList<RacRecord> SelectedGridRows() => grid.SelectedItems.OfType<RacRecord>().ToArray();
+    private IReadOnlyList<RacRecord> SelectedRows() => current?.Record is { } record ? [record] : SelectedGridRows();
     private async Task DeleteRecords()
     {
         if (Service is not { } service || current?.Section is not { } section || section.DeleteCommand is null) return;
@@ -89,7 +90,15 @@ public sealed partial class MainWindow
         try
         {
             if (section.Mode is "session" or "connection") { var result = await BatchOperations.DeleteAsync(service, section, context, rows, progress: new Progress<string>(s => status.Text = s)); writing = false; await Results(result); }
-            else { foreach (var row in rows) await service.DeleteAsync(section, context, row); }
+            else
+            {
+                foreach (var row in rows) await service.DeleteAsync(section, context, row);
+                if (section == Sections.Counters && current?.Record is not null)
+                {
+                    Nav? Parent(Nav root) => root.Children.Contains(current) ? root : root.Children.Select(Parent).FirstOrDefault(n=>n is not null);
+                    if (roots.Select(Parent).FirstOrDefault(n=>n is not null) is { } parent) tree.SelectedItem = parent;
+                }
+            }
         }
         finally { writing = false; await Refresh(); }
     }

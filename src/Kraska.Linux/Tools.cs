@@ -27,14 +27,14 @@ public sealed partial class MainWindow
     {
         var format = new ComboBox { ItemsSource = new[] { "xlsx", "csv", "json", "jsonl" }, SelectedIndex = 0 }; var selected = new CheckBox { Content = "Только выбранные строки", IsChecked = grid.SelectedItems.Count > 0 };
         var body = new StackPanel { Spacing = 10, Children = { Ui.Field("Формат", format), selected } };
-        var save = Ui.Button("Сохранить", async () => { try { var ext = format.SelectedItem!.ToString()!; if (await Ui.Pick(this, true, "Экспорт списка", ext, "export." + ext) is not { } path) return; var rows = selected.IsChecked == true ? SelectedRows() : VisibleRows(); await RecordExport.SaveAsync(path, rows, grid.Columns.Where(c => c.IsVisible).Select(c => columns[grid.Columns.IndexOf(c)]).ToArray(), Ui.Label); HideCard(true); status.Text = "Сохранено: " + path; } catch (Exception ex) { status.Text = ex.Message; } });
+        var save = Ui.Button("Сохранить", async () => { try { var ext = format.SelectedItem!.ToString()!; if (await Ui.Pick(this, true, "Экспорт списка", ext, "export." + ext) is not { } path) return; var rows = selected.IsChecked == true ? SelectedGridRows() : VisibleRows(); await RecordExport.SaveAsync(path, rows, grid.Columns.Where(c => c.IsVisible).Select(c => columns[grid.Columns.IndexOf(c)]).ToArray(), Ui.Label); HideCard(true); status.Text = "Сохранено: " + path; } catch (Exception ex) { status.Text = ex.Message; } });
         await ShowCard("Экспорт списка", body, save);
     }
-    private string GridKey => (current?.Section?.ListCommand ?? "servers");
+    private string GridKey => ShowingCounterValues ? Sections.CounterValues.ListCommand : current?.Section?.ListCommand ?? "servers";
     private async Task Columns()
     {
         var controls = grid.Columns.Select(c => new CheckBox { Content = c.Header, IsChecked = c.IsVisible, Margin = new(0, 4) }).ToArray(); var body = new StackPanel(); foreach (var box in controls) body.Children.Add(box);
-        var save = Ui.Button("Сохранить", async () => { var state = preferences.Grids.GetValueOrDefault(GridKey) ?? new GridPreferences(); state.Hidden.Clear(); state.Order.Clear(); state.Widths.Clear(); for (var i = 0; i < columns.Length; i++) { grid.Columns[i].IsVisible = controls[i].IsChecked == true; if (!grid.Columns[i].IsVisible) state.Hidden.Add(columns[i]); state.Order.Add(columns[i]); state.Widths[columns[i]] = grid.Columns[i].ActualWidth; } preferences.Grids[GridKey] = state; await SavePreferences(); HideCard(true); });
+        var save = Ui.Button("Сохранить", async () => { var state = preferences.Grids.GetValueOrDefault(GridKey) ?? new GridPreferences(); state.Hidden.Clear(); state.Order.Clear(); state.Widths.Clear(); state.Stretch.Clear(); for (var i = 0; i < columns.Length; i++) { grid.Columns[i].IsVisible = controls[i].IsChecked == true; if (!grid.Columns[i].IsVisible) state.Hidden.Add(columns[i]); state.Order.Add(columns[i]); state.Widths[columns[i]] = grid.Columns[i].ActualWidth; if(grid.Columns[i].Width.IsStar)state.Stretch.Add(columns[i]); } preferences.Grids[GridKey] = state; await SavePreferences(); HideCard(true); });
         await ShowCard("Видимые колонки", body, save);
     }
     private async Task SessionSettings(bool cleanup)

@@ -20,6 +20,8 @@ public partial class MainWindow : Window
     private sealed record Nav(SectionSpec Section, AdminContext Context, RacRecord? Object = null, bool Container = false, string? Caption = null, InfobaseStatus? Restrictions = null);
     private readonly Dictionary<string, TreeViewItem> childTargets = new(StringComparer.Ordinal);
     private bool showingChildren;
+    private bool ShowingCounterValues => current is { Section: var section, Object: not null } && section == Sections.Counters && admin?.Capabilities.Supports(Sections.CounterValues.ListCommand) == true;
+    private SectionSpec? TableSection => ShowingCounterValues ? Sections.CounterValues : current?.Section;
     private ConnectionSettings settings = new();
     private AdministrationService? admin;
     private ProfileService? profiles;
@@ -153,7 +155,7 @@ public partial class MainWindow : Window
         owner ??= admin!;
         var title = section.ListCommand.Contains("admin list", StringComparison.Ordinal) ? "Администраторы" : section.Title;
         var item = Node(title, new(section, ctx), section.ListCommand.Contains("admin list", StringComparison.Ordinal) ? "session" : null);
-        if (section == Sections.Profiles || section == Sections.Servers || section == Sections.Infobases || section.Mode == "manager")
+        if (section == Sections.Profiles || section == Sections.Servers || section == Sections.Infobases || section == Sections.Counters || section.Mode == "manager")
         {
             item.Items.Add(new TreeViewItem { Header = "…" });
             item.Expanded += async (_, e) =>
@@ -166,7 +168,7 @@ public partial class MainWindow : Window
     }
     private void Populate(TreeViewItem folder, SectionSpec section, AdminContext ctx, IReadOnlyList<RacRecord> data, AdministrationService? owner = null)
     {
-        if (section != Sections.Clusters && section != Sections.Profiles && section != Sections.Servers && section != Sections.Infobases && section.Mode != "manager") return;
+        if (section != Sections.Clusters && section != Sections.Profiles && section != Sections.Servers && section != Sections.Infobases && section != Sections.Counters && section.Mode != "manager") return;
         owner ??= admin!;
         var existing = folder.Items.OfType<TreeViewItem>().Where(n => n.Tag is Nav { Object: not null }).ToDictionary(n => ((Nav)n.Tag).Object!.Get(section.Key));
         foreach (var child in folder.Items.OfType<TreeViewItem>().ToArray()) if (child.Tag is not Nav { Object: not null } nav || !data.Any(r => r.Get(section.Key) == nav.Object!.Get(section.Key))) folder.Items.Remove(child);
@@ -216,6 +218,8 @@ public partial class MainWindow : Window
                 }).ToArray();
             }
             else if (service is null) data = [];
+            else if (nav.Section == Sections.Counters && nav.Object is not null && service.Capabilities.Supports(Sections.CounterValues.ListCommand))
+                data = await service.ReadCounterValuesAsync(nav.Context, nav.Object, token);
             else if (nav.Object is not null) data = [await service.ReadAsync(nav.Section, nav.Context, nav.Object, token)];
             else if (nav.Section.Mode == "service" && nav.Context.Manager is null)
             {
@@ -226,7 +230,7 @@ public partial class MainWindow : Window
             if (request != generation) return;
             showingChildren = children; childTargets.Clear(); foreach (var target in targets) childTargets[target.Key] = target.Value;
             rows = data; BindRows(); if (IsServersView) { WelcomeTitle.Text = "Добавьте сервер"; WelcomeHint.Text = "Нажмите плюс в разделе «Серверы» и укажите параметры подключения."; Welcome.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed; } lastRead = DateTime.Now; nextRefresh = DateTime.Now.AddSeconds(preferences.AutoRefreshSeconds);
-            Status.Text = "Прочитано объектов: " + data.Count + " · " + lastRead.Value.ToString("HH:mm:ss");
+            Status.Text = (ShowingCounterValues ? "Потребителей: " : "Прочитано объектов: ") + data.Count + " · " + lastRead.Value.ToString("HH:mm:ss");
             if (!showingChildren && nav.Object is null && Navigation.SelectedItem is TreeViewItem folder) Populate(folder, nav.Section, nav.Context, data, service);
         }
         catch (OperationCanceledException) { }
@@ -235,7 +239,7 @@ public partial class MainWindow : Window
     }
     private void BindRows() => BindOperatorRows();
     private TreeViewItem? SelectedChild() => showingChildren && Records.SelectedItem is DataRowView row && row.DataView.Table!.Columns.Contains("__target") && childTargets.TryGetValue(row["__target"].ToString() ?? "", out var target) ? target : null;
-    private RacRecord? Selected() => showingChildren ? SelectedChild() is null ? current?.Object : null
+    private RacRecord? Selected() => ShowingCounterValues ? current?.Object : showingChildren ? SelectedChild() is null ? current?.Object : null
         : Records.SelectedItem is DataRowView selected && selected.Row.Table.Columns.Contains("__record") ? selected.Row["__record"] as RacRecord : current?.Object;
     private string? SelectedProfile() => current?.Context.Profile ?? (current?.Section == Sections.Profiles ? current.Object?.Get("name") ?? Selected()?.Get("name") : null);
     private void UpdateButtons()
@@ -262,6 +266,7 @@ public partial class MainWindow : Window
         var selectionCount = SelectedRecords().Count;
         if (selectionCount > 1 && s?.Mode is "session" or "connection") DeleteButton.Content += " (" + selectionCount + ")";
         DeleteButton.IsEnabled = !writing && !connecting && !refreshing && selected is not null && (selectionCount <= 1 || s?.Mode is "session" or "connection") && s?.DeleteCommand is not null && cap?.Supports(s.DeleteCommand) == true;
+        if (ShowingCounterValues) { EditButton.Content = "Свойства счётчика"; DeleteButton.Content = "Удалить счётчик"; }
         var profileContext = current?.Section == Sections.Profiles || current?.Context.Profile is not null;
         ProfileActionsMenu.Visibility = ProfileActionsSeparator.Visibility = profileContext ? Visibility.Visible : Visibility.Collapsed;
         ExportButton.IsEnabled = !writing && !connecting && profileContext && !string.IsNullOrEmpty(SelectedProfile()); ImportButton.IsEnabled = !writing && !connecting && profileContext && current?.Context.Cluster is not null && cap?.Supports("profile update") == true;
@@ -284,8 +289,8 @@ public partial class MainWindow : Window
     private void Records_Column(object? sender, DataGridAutoGeneratingColumnEventArgs e)
     {
         if (e.PropertyName.StartsWith("__", StringComparison.Ordinal)) { e.Cancel = true; return; }
-        var label = e.PropertyName == "name" && current?.Section == Sections.Clusters && !showingChildren ? "Кластер" :
-            e.PropertyName == current?.Section.Key && e.PropertyName is not "name" and not "alias" ? "Идентификатор" : Ui.Label(e.PropertyName);
+        var label = ShowingCounterValues && e.PropertyName == "object" ? "Потребитель" : e.PropertyName == "name" && current?.Section == Sections.Clusters && !showingChildren ? "Кластер" :
+            e.PropertyName == TableSection?.Key && e.PropertyName is not "name" and not "alias" ? "Идентификатор" : Ui.Label(e.PropertyName);
         if (e.PropertyName is "name" or "alias") e.Column = ConsolePresentation.NameColumn(e.PropertyName, label);
         else
         {
@@ -295,6 +300,16 @@ public partial class MainWindow : Window
         }
         e.Column.SortMemberPath = e.PropertyName;
         if (IsServersView) e.Column.Width = e.PropertyName switch { "name" => 220, "address" => 170, "state" => 140, "platform" => 120, _ => 100 };
+        else if (ShowingCounterValues)
+        {
+            var headerType=typeof(System.Windows.Controls.Primitives.DataGridColumnHeader);
+            var headerStyle=new Style(headerType,TryFindResource(headerType) as Style);headerStyle.Setters.Add(new Setter(FrameworkElement.ToolTipProperty,label+" ("+e.PropertyName+")"));e.Column.HeaderStyle=headerStyle;
+            if(e.Column is DataGridTextColumn textColumn)
+            {
+                var style=new Style(typeof(TextBlock));style.Setters.Add(new Setter(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis));style.Setters.Add(new Setter(FrameworkElement.ToolTipProperty,new System.Windows.Data.Binding("["+e.PropertyName+"]")));textColumn.ElementStyle=style;
+            }
+            if(e.PropertyName=="object") { e.Column.Width=new DataGridLength(1,DataGridLengthUnitType.Star);e.Column.MinWidth=280;e.Column.MaxWidth=double.PositiveInfinity; }
+        }
     }
     private void Records_Selected(object sender, SelectionChangedEventArgs e) { UpdateSelectionLabel(); UpdateButtons(); }
     private void More_Click(object sender, RoutedEventArgs e)
@@ -315,8 +330,8 @@ public partial class MainWindow : Window
         menu.Items.Add(new Separator()); Add("Обновить", admin is not null, Refresh_Click);
         menu.Items.Add(new Separator());
         Add("Копировать значение", Records.CurrentCell.Column is not null && Records.SelectedItem is DataRowView, (_, _) => { if (Records.SelectedItem is DataRowView value && Records.CurrentCell.Column is { } column) Clipboard.SetText(value[column.SortMemberPath]?.ToString() ?? ""); });
-        Add("Копировать идентификатор", Selected() is not null && current is not null, (_, _) => Clipboard.SetText(Selected()?.Get(current!.Section.Key) ?? ""));
-        Add("Копировать строку JSON", Selected() is not null, (_, _) => Clipboard.SetText(JsonSerializer.Serialize(Selected(), new JsonSerializerOptions { WriteIndented = true })));
+        Add(ShowingCounterValues ? "Копировать потребителя" : "Копировать идентификатор", Selected() is not null && current is not null, (_, _) => Clipboard.SetText(ShowingCounterValues && Records.SelectedItem is DataRowView value ? ((RacRecord)value.Row["__record"]).Get("object") : Selected()?.Get(current!.Section.Key) ?? ""));
+        Add("Копировать строку JSON", Selected() is not null, (_, _) => Clipboard.SetText(JsonSerializer.Serialize(ShowingCounterValues && Records.SelectedItem is DataRowView value ? value.Row["__record"] : Selected(), new JsonSerializerOptions { WriteIndented = true })));
         if (ProfileActionsMenu.Visibility == Visibility.Visible)
         { menu.Items.Add(new Separator()); Add("Сохранить профиль в JSON…", ExportButton.IsEnabled, Export_Click); Add("Загрузить профиль из JSON…", ImportButton.IsEnabled, Import_Click); }
     }
@@ -347,7 +362,13 @@ public partial class MainWindow : Window
         Add(DeleteButton.Content.ToString() ?? "Удалить", current?.Object is not null && DeleteButton.IsEnabled, Delete_Click);
         menu.Items.Add(new Separator()); Add("Обновить", admin is not null, Refresh_Click);
     }
-    private async void Records_DoubleClick(object sender, MouseButtonEventArgs e) { if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(Records, d) is DataGridRow) await Edit(false); }
+    private async void Records_DoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject d || ItemsControl.ContainerFromElement(Records,d) is not DataGridRow) return;
+        if(current is { Object:null } nav && nav.Section==Sections.Counters && Selected() is { } record && Navigation.SelectedItem is TreeViewItem folder && folder.Items.OfType<TreeViewItem>().FirstOrDefault(n=>n.Tag is Nav child && child.Object?.Get("name")==record.Get("name")) is { } counter)
+        { counter.IsSelected=true;return; }
+        await Edit(false);
+    }
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await Refresh();
     private async void Create_Click(object sender, RoutedEventArgs e) => await Edit(true);
     private async void Edit_Click(object sender, RoutedEventArgs e) => await Edit(false);
@@ -400,15 +421,16 @@ public partial class MainWindow : Window
         var service = admin;
         if (nav.Section.Mode is "session" or "connection") { try { var selection = SelectedRecords(); await RunBatchAsync(service, nav.Section, nav.Context, selection.Count > 0 ? selection : [record]); } catch (Exception ex) { Fail(ex); } return; }
         if (Records.SelectedItems.Count > 1) return;
+        TreeViewItem? returnTo = null;
         try
         {
             var fresh = await service.ReadAsync(nav.Section, nav.Context, record);
             if (!await Ui.ConfirmAsync(this, nav.Section == Sections.Infobases ? "Снять регистрацию базы «" + record.DisplayName + "»? Данные СУБД останутся на месте." : "Выполнить «" + nav.Section.DeleteCommand + "» для «" + record.DisplayName + "»?")) return;
             writing = true; UpdateButtons(); SetBusy(true, "Выполнение действия…"); await service.DeleteAsync(nav.Section, nav.Context, fresh);
-            if (nav.Object is not null && Navigation.SelectedItem is TreeViewItem node && ItemsControl.ItemsControlFromItemContainer(node) is TreeViewItem parent) parent.IsSelected = true;
+            if (nav.Object is not null && Navigation.SelectedItem is TreeViewItem node && ItemsControl.ItemsControlFromItemContainer(node) is TreeViewItem parent) returnTo = parent;
         }
         catch (Exception ex) { Fail(ex); }
-        finally { writing = false; SetBusy(false); await Refresh(); }
+        finally { writing = false; SetBusy(false); if (returnTo is not null) returnTo.IsSelected = true; else await Refresh(); }
     }
     private async void Export_Click(object sender, RoutedEventArgs e)
     {

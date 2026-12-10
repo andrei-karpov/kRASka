@@ -29,11 +29,11 @@ public static class ConsolePresentation
     public static IEnumerable<string> OrderedColumns(SectionSpec? section, IEnumerable<string> fields)
     {
         var all = fields.Distinct(StringComparer.Ordinal).ToArray();
-        var preferred = section is null ? ["name", "descr"] : section.ListCommand.StartsWith("profile acl ", StringComparison.Ordinal)
+        var preferred = section is null ? ["name", "descr"] : section == Sections.CounterValues ? ["object", "infobase", "user", "user-name", "data-separation", "time", "duration", "cpu-time", "memory", "read", "write", "duration-dbms", "dbms-bytes", "service", "call", "number-of-active-sessions", "number-of-sessions"] : section.ListCommand.StartsWith("profile acl ", StringComparison.Ordinal)
             ? new[] { "alias", "name", "descr", "physicalPath", "allowedRead", "allowedWrite", "id", "fileName", "protocol", "url", "port", "hash", "wild" }
             : Columns.GetValueOrDefault(section.Mode, ["name", "descr"]);
         var first = preferred.Where(all.Contains).ToArray();
-        var ids = all.Where(k => k == section?.Key && k != "name" && k != "alias").ToArray();
+        var ids = all.Where(k => k == section?.Key && k != "name" && k != "alias" && section != Sections.CounterValues).ToArray();
         return first.Concat(all.Except(first).Except(ids)).Concat(ids.Except(first));
     }
 

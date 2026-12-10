@@ -73,6 +73,7 @@ public partial class MainWindow
             Order = columns.OrderBy(c => c.DisplayIndex).Select(c => c.SortMemberPath).ToList(),
             Hidden = columns.Where(c => c.Visibility != Visibility.Visible).Select(c => c.SortMemberPath).ToList(),
             Widths = columns.Where(c => c.ActualWidth >= 40 && double.IsFinite(c.ActualWidth)).ToDictionary(c => c.SortMemberPath, c => c.ActualWidth),
+            Stretch = columns.Where(c => c.Width.IsStar).Select(c=>c.SortMemberPath).ToList(),
             Sort = table.DefaultView.Sort
         };
         preferences.TreeWidth = TreeColumn.ActualWidth > 0 ? TreeColumn.ActualWidth : TreeColumn.Width.Value;
@@ -89,7 +90,8 @@ public partial class MainWindow
             {
                 var column = ordered[i]; column.DisplayIndex = i;
                 column.Visibility = saved.Hidden.Contains(column.SortMemberPath) ? Visibility.Collapsed : Visibility.Visible;
-                if (saved.Widths.TryGetValue(column.SortMemberPath, out var width)) column.Width = Math.Clamp(width, column.MinWidth, Math.Min(column.MaxWidth, 1200));
+                if (saved.Stretch.Contains(column.SortMemberPath)) column.Width=new DataGridLength(1,DataGridLengthUnitType.Star);
+                else if (saved.Widths.TryGetValue(column.SortMemberPath, out var width)) column.Width = Math.Clamp(width, column.MinWidth, Math.Min(column.MaxWidth, 1200));
             }
             if (!Records.Columns.Any(c => c.Visibility == Visibility.Visible) && Records.Columns.Count > 0) Records.Columns[0].Visibility = Visibility.Visible;
             try { table.DefaultView.Sort = saved.Sort; } catch (Exception ex) when (ex is IndexOutOfRangeException or EvaluateException or SyntaxErrorException) { table.DefaultView.Sort = ""; }
@@ -102,7 +104,7 @@ public partial class MainWindow
         return null;
     }
     private IReadOnlyList<RacRecord> SelectedRecords() => Records.SelectedItems.OfType<DataRowView>().Where(v => v.Row.Table.Columns.Contains("__record")).Select(v => v.Row["__record"]).OfType<RacRecord>().ToArray();
-    private string RowKey(RacRecord record) => record.Get(showingChildren ? "__target" : current?.Section.Key ?? "");
+    private string RowKey(RacRecord record) => ShowingCounterValues ? record.Get("object") is { Length: > 0 } key ? key : JsonSerializer.Serialize(record) : record.Get(showingChildren ? "__target" : current?.Section.Key ?? "");
     private void BindOperatorRows()
     {
         var identity = ViewIdentity; var preserve = boundIdentity == identity;
@@ -110,7 +112,7 @@ public partial class MainWindow
         var scroll = Descendant<ScrollViewer>(Records); var offset = preserve ? scroll?.VerticalOffset ?? 0 : 0;
         SaveGridPreferences();
         table = new DataTable();
-        foreach (var key in IsServersView ? new[] { "name", "address", "state", "platform", "mode", "__target" }.Where(k => rows.Any(r => r.ContainsKey(k))) : ConsolePresentation.OrderedColumns(showingChildren ? null : current?.Section, rows.SelectMany(r => r.Keys)))
+        foreach (var key in IsServersView ? new[] { "name", "address", "state", "platform", "mode", "__target" }.Where(k => rows.Any(r => r.ContainsKey(k))) : ConsolePresentation.OrderedColumns(showingChildren ? null : TableSection, rows.SelectMany(r => r.Keys)))
             table.Columns.Add(key, RecordTypes.ColumnType(key, rows));
         table.Columns.Add("__icon", typeof(string)); table.Columns.Add("__record", typeof(RacRecord));
         foreach (var record in rows)
@@ -120,7 +122,7 @@ public partial class MainWindow
             row["__icon"] = showingChildren && childTargets.TryGetValue(record.Get("__target"), out var child) ? ((Nav)child.Tag).Container ? "server" : "folder" : current is null ? "folder" : ConsolePresentation.Kind(current.Section);
             table.Rows.Add(row);
         }
-        boundIdentity = identity; gridPreferenceKey = current?.Section.ListCommand ?? "";
+        boundIdentity = identity; gridPreferenceKey = TableSection?.ListCommand ?? "";
         Records.ItemsSource = table.DefaultView; ApplyGridPreferences(); Filter();
         if (current is not null && preserve)
             foreach (var row in table.DefaultView.Cast<DataRowView>().Where(v => selectedKeys.Contains(RowKey((RacRecord)v.Row["__record"])))) Records.SelectedItems.Add(row);

@@ -8,8 +8,8 @@ public static class RecordTypes
 {
     private static readonly HashSet<string> Numbers = new(StringComparer.OrdinalIgnoreCase)
     { "port", "agent-port", "cluster-port", "session-id", "conn-id", "pid", "memory-size", "memory-current", "memory-last-5min", "memory-total", "call-duration-current", "call-duration-last-5min", "call-duration-total", "cpu-time-current", "cpu-time-total", "cpu-time-last-5min", "hibernate-duration", "connections", "sessions", "capacity", "selection-size", "infobases-limit", "memory-limit", "expiration-timeout", "lifetime-limit", "available-perfomance", "available-performance" };
-    public static bool Numeric(string field) => Numbers.Contains(field);
-    public static bool Date(string field) => field is "started-at" or "last-active-at" or "connected-at" or "denied-from" or "denied-to";
+    public static bool Numeric(string field) => Numbers.Contains(field) || field is "duration" or "cpu-time" or "memory" or "read" or "write" or "duration-dbms" or "dbms-bytes" or "service" or "call" or "number-of-active-sessions" or "number-of-sessions";
+    public static bool Date(string field) => field is "started-at" or "last-active-at" or "connected-at" or "denied-from" or "denied-to" or "time";
     public static bool TryNumber(string text, out decimal value) => decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
     public static bool TryDate(string text, out DateTime value) => DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out value);
     public static Type ColumnType(string field, IEnumerable<RacRecord> records)

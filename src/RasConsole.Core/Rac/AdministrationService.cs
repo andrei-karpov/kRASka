@@ -14,12 +14,14 @@ public static class Sections
     public static readonly SectionSpec Infobases = new("Информационные базы", "infobase summary list", "infobase", "infobase create", "infobase update", "infobase drop", "infobase info");
     public static readonly SectionSpec Servers = new("Рабочие серверы", "server list", "server", "server insert", "server update", "server remove", "server info");
     public static readonly SectionSpec Profiles = new("Профили безопасности", "profile list", "name", "profile update", "profile update", "profile remove");
+    public static readonly SectionSpec Counters = new("Счётчики потребления", "counter list", "name", "counter update", "counter update", "counter remove", "counter info");
+    public static readonly SectionSpec CounterValues = new("Потребители счётчика", "counter values", "object");
     public static readonly SectionSpec[] ClusterSections = [Infobases,Servers,
         new("Администраторы кластера","cluster admin list","name","cluster admin register","cluster admin register","cluster admin remove"),
         new("Менеджеры кластера","manager list","manager"),new("Рабочие процессы","process list","process"),
         new("Сеансы","session list","session",DeleteCommand:"session terminate"),new("Блокировки","lock list","lock"),
         new("Соединения","connection list","connection",DeleteCommand:"connection disconnect"),Profiles,new("Сервисы менеджеров","service list","service"),
-        new("Счётчики потребления","counter list","name","counter update","counter update","counter remove","counter info"),
+        Counters,
         new("Ограничения потребления","limit list","name","limit update","limit update","limit remove","limit info")];
     public static readonly SectionSpec Rules = new("Требования назначения", "rule list", "rule", "rule insert", "rule update", "rule remove", "rule info");
     public static readonly SectionSpec ServiceSettings = new("Настройки сервисов", "service-setting list", "setting", "service-setting insert", "service-setting update", "service-setting remove", "service-setting info");
@@ -85,6 +87,12 @@ public sealed class AdministrationService(IRacTransport transport, PlatformCapab
     }
     public Task<IReadOnlyList<RacRecord>> ListAsync(SectionSpec section, AdminContext context, CancellationToken token = default)
         => ExecuteReadAsync(section.ListCommand, context, token: token);
+    public Task<IReadOnlyList<RacRecord>> ReadCounterValuesAsync(AdminContext context, RacRecord counter, CancellationToken token = default)
+    {
+        var name = counter.Get("name");
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Выберите счётчик потребления.");
+        return ExecuteReadAsync(Sections.CounterValues.ListCommand, context, new Dictionary<string, string> { ["counter"] = name }, token);
+    }
     public async Task<RacRecord> ReadAsync(SectionSpec section, AdminContext context, RacRecord selected, CancellationToken token = default)
     {
         var key = selected.Get(section.Key);

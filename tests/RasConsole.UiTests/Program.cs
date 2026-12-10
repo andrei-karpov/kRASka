@@ -25,7 +25,8 @@ internal static class Program
         {
             try
             {
-                if (args.Contains("--properties-only")) await PropertyUiChecks.Run(Path.GetFullPath(args[0]), (ok,name) => { if(!ok) throw new Exception("FAILED: "+name); Console.WriteLine("PASS "+name); });
+                if (args.Contains("--counters-only")) await CounterUiChecks.Run(Path.GetFullPath(args[0]), (ok,name) => { if(!ok) throw new Exception("FAILED: "+name); Console.WriteLine("PASS "+name); });
+                else if (args.Contains("--properties-only")) await PropertyUiChecks.Run(Path.GetFullPath(args[0]), (ok,name) => { if(!ok) throw new Exception("FAILED: "+name); Console.WriteLine("PASS "+name); });
                 else if (args.Contains("--infobase-auth-only")) await InfobaseAuthUiChecks.RunAsync(Path.GetFullPath(args[0]), (ok, name) => { if (!ok) throw new Exception("FAILED: " + name); Console.WriteLine("PASS " + name); });
                 else if (args.Contains("--server-native-only"))
                 {
