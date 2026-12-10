@@ -11,12 +11,12 @@
 <Style TargetType="TreeViewItem"><Setter Property="FontWeight" Value="Normal"/>
  <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Margin" Value="0"/>
  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TreeViewItem">
-  <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions><Grid.ColumnDefinitions><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
    <ToggleButton x:Name="Expand" Foreground="{TemplateBinding Foreground}" IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" Focusable="False" Width="16" Height="28">
     <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><TextBlock x:Name="Arrow" Text="›" FontSize="17" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/><ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Arrow" Property="Text" Value="⌄"/></Trigger></ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template>
    </ToggleButton>
-   <Border x:Name="HeaderBody" Grid.Column="1" Grid.ColumnSpan="2" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" CornerRadius="6" Padding="5,4"><ContentPresenter x:Name="PART_Header" ContentSource="Header"/></Border>
-   <ItemsPresenter x:Name="Children" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="0" Visibility="Collapsed"/>
+   <Border x:Name="HeaderBody" Grid.Column="1" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" CornerRadius="6" Padding="5,4"><ContentPresenter x:Name="PART_Header" ContentSource="Header"/></Border>
+   <ItemsPresenter x:Name="Children" Grid.Row="1" Grid.Column="1" Margin="0" Visibility="Collapsed"/>
   </Grid>
   <ControlTemplate.Triggers><Trigger Property="IsExpanded" Value="True"><Setter TargetName="Children" Property="Visibility" Value="Visible"/></Trigger><Trigger Property="HasItems" Value="False"><Setter TargetName="Expand" Property="Visibility" Value="Hidden"/></Trigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="HeaderBody" Property="Background" Value="{DynamicResource Selected}"/><Setter TargetName="HeaderBody" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger></ControlTemplate.Triggers>
  </ControlTemplate></Setter.Value></Setter>

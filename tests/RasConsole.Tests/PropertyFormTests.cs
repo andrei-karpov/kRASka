@@ -8,6 +8,11 @@ internal static class PropertyFormTests
         var slash = PropertySchema.Fields([new("kill-by-memory-with-dump", "<yes/no>", "")], new RacRecord { ["kill-by-memory-with-dump"] = "no" }, "cluster").Single(); check(slash.Boolean && slash.Value == "no", "vendor slash boolean syntax remains a checkbox");
         var status = new InfobaseStatus(); check(status.SessionsDenied is null && status.ScheduledJobsDenied is null, "unread infobase states remain unknown"); status.Load(new RacRecord { ["sessions-deny"] = "on", ["scheduled-jobs-deny"] = "off" }); check(status.SessionsDenied == true && status.ScheduledJobsDenied == false, "infobase states interpret both restriction values independently"); status.Unavailable(); check(status.SessionsDenied is null && status.ScheduledJobsDenied is null, "read failure never presents a restriction as disabled");
         var original = new RacRecord { ["name"] = "Profile", ["descr"] = "Описание", ["config"] = "1", ["crypto"] = "0" };
+        foreach (var (jobs, sessions, expected) in new[] { ("off", "off", InfobaseRestrictionState.Free), ("on", "off", InfobaseRestrictionState.Jobs), ("off", "on", InfobaseRestrictionState.Sessions), ("on", "on", InfobaseRestrictionState.All), ("on", "", InfobaseRestrictionState.Unknown), ("", "off", InfobaseRestrictionState.Unknown) })
+        {
+            status.Load(new RacRecord { ["scheduled-jobs-deny"] = jobs, ["sessions-deny"] = sessions });
+            check(status.State == expected && status.RestrictionToolTip.StartsWith(status.Icon.Summary, StringComparison.Ordinal), "combined restriction icon preserves state and unknown: " + expected);
+        }
         OptionSpec[] specs = [new("name", "<name>", "required"), new("descr", "<descr>", ""), new("config", "yes|no", ""), new("crypto", "yes|no", ""), new("right-extension", "yes|no", ""), new("pwd", "<pwd>", "")];
         var fields = PropertySchema.Fields(specs, original, "name");
         Dictionary<string,string> Values() => fields.Select(f => (f.Name, Value: f.Read(false, null))).Where(p => p.Value is not null).ToDictionary(p => p.Name, p => p.Value!);

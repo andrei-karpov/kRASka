@@ -37,11 +37,14 @@ public static class ConsolePresentation
         return first.Concat(all.Except(first).Except(ids)).Concat(ids.Except(first));
     }
 
-    public static StackPanel TreeHeader(string text, string kind)
+    public static Grid TreeHeader(string text, string kind)
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, ToolTip = text };
+        var panel = new Grid { Tag = text, ToolTip = text };
+        panel.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        panel.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
         panel.Children.Add(new ConsoleIcon { Kind = kind, Width = 16, Height = 16, Margin = new(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-        panel.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+        var label = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+        Grid.SetColumn(label, 1); panel.Children.Add(label);
         return panel;
     }
     public static string Kind(SectionSpec section) => section.ListCommand.StartsWith("profile acl ", StringComparison.Ordinal) ? "folder" : section.Mode;
@@ -49,16 +52,21 @@ public static class ConsolePresentation
 
     public static FrameworkElement InfobaseHeader(string title, InfobaseStatus state)
     {
-        var panel = new StackPanel { Tag = title, DataContext = state };
-        panel.Children.Add(TreeHeader(title, "infobase"));
-        var caption = new TextBlock { Text = "Блокировки", FontSize = 10, Margin = new(22, 2, 0, 0) }; caption.SetResourceReference(TextBlock.ForegroundProperty,"Muted"); panel.Children.Add(caption);
-        foreach (var (label, property) in new[] { ("Задания", nameof(state.ScheduledJobsDenied)), ("Сеансы", nameof(state.SessionsDenied)) })
-        {
-            var flag = new CheckBox { Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, FontSize = 11, MaxWidth = 230 }, IsThreeState = true, IsHitTestVisible = false, Focusable = false, Margin = new(22, 2, 0, 0), MinHeight = 18, Padding = new(0) };
-            flag.SetBinding(CheckBox.IsCheckedProperty, new Binding(property) { Mode = BindingMode.OneWay }); panel.Children.Add(flag);
-            System.Windows.Automation.AutomationProperties.SetName(flag, property == nameof(state.ScheduledJobsDenied) ? "Блокировка заданий включена" : "Блокировка начала сеансов включена");
-        }
-        panel.SetBinding(FrameworkElement.ToolTipProperty, new Binding(nameof(state.Details))); return panel;
+        var row = new Grid { Tag = title, DataContext = state, MinHeight = 18 };
+        row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        row.Children.Add(new ConsoleIcon { Kind = "infobase", Width = 16, Height = 16, Margin = new(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+        var text = new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center, ToolTip = title };
+        Grid.SetColumn(text, 1); row.Children.Add(text);
+        var icon = new ConsoleIcon { Width = 18, Height = 18, IsHitTestVisible = false, Focusable = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        icon.SetBinding(ConsoleIcon.KindProperty, new Binding("Icon.Kind"));
+        icon.SetBinding(ConsoleIcon.PathDataProperty, new Binding("Icon.Path"));
+        icon.SetBinding(System.Windows.Automation.AutomationProperties.NameProperty, new Binding(nameof(state.RestrictionToolTip)));
+        var hover = new Border { Width = 22, Height = 18, Margin = new(6, 0, 0, 0), Background = Brushes.Transparent, Child = icon };
+        hover.SetBinding(FrameworkElement.ToolTipProperty, new Binding(nameof(state.RestrictionToolTip)));
+        Grid.SetColumn(hover, 2); row.Children.Add(hover);
+        return row;
     }
 
     public static DataGridTemplateColumn NameColumn(string field, string label)
@@ -103,16 +111,18 @@ public sealed class ConsoleValueConverter : IValueConverter
 
 public sealed class ConsoleIcon : FrameworkElement
 {
+    public static readonly DependencyProperty PathDataProperty = DependencyProperty.Register(nameof(PathData), typeof(string), typeof(ConsoleIcon), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+    public string? PathData { get => (string?)GetValue(PathDataProperty); set => SetValue(PathDataProperty, value); }
     public static readonly DependencyProperty KindProperty = DependencyProperty.Register(nameof(Kind), typeof(string), typeof(ConsoleIcon), new FrameworkPropertyMetadata("folder", FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((ConsoleIcon)d).ApplyBrush()));
     private static readonly DependencyProperty PenBrushProperty = DependencyProperty.Register("PenBrush", typeof(Brush), typeof(ConsoleIcon), new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.AffectsRender));
     public ConsoleIcon() => ApplyBrush();
-    private void ApplyBrush() => SetResourceReference(PenBrushProperty, Kind is "folder" or "infobase" ? "IconGold" : Kind is "profile" or "lock" ? "Good" : "IconBlue");
+    private void ApplyBrush() => SetResourceReference(PenBrushProperty, Kind switch { "restriction-free" => "Good", "restriction-jobs" => "IconGold", "restriction-sessions" => "Accent", "restriction-all" => "Danger", "restriction-unknown" => "Muted", "folder" or "infobase" => "IconGold", "profile" or "lock" => "Good", _ => "IconBlue" });
     public string Kind { get => (string)GetValue(KindProperty); set => SetValue(KindProperty, value); }
     protected override void OnRender(DrawingContext dc)
     {
         base.OnRender(dc);
-        var pen = new Pen((Brush)GetValue(PenBrushProperty), 1.2);
-        var geometry = Kind switch
+        var pen = new Pen((Brush)GetValue(PenBrushProperty), Kind.StartsWith("restriction-", StringComparison.Ordinal) ? 1.4 : 1.2);
+        var geometry = PathData ?? (Kind switch
         {
             "server" or "agent" => "M3,1 L13,1 13,15 3,15Z M3,6 L13,6 M3,10 L13,10 M5,3.5 L6,3.5 M5,8 L6,8 M5,12 L6,12",
             "cluster" => "M6,1 L10,1 10,5 6,5Z M1,10 L5,10 5,14 1,14Z M11,10 L15,10 15,14 11,14Z M8,5 L8,8 3,8 3,10 M8,8 L13,8 13,10",
@@ -122,7 +132,7 @@ public sealed class ConsoleIcon : FrameworkElement
             "process" or "manager" => "M3,3 L13,3 13,13 3,13Z M6,0 L6,3 M10,0 L10,3 M6,13 L6,16 M10,13 L10,16 M0,6 L3,6 M13,6 L16,6 M0,10 L3,10 M13,10 L16,10",
             "counter" or "limit" => "M2,14 L2,2 M2,14 L15,14 M5,12 L5,8 M9,12 L9,5 M13,12 L13,1",
             _ => "M1,4 L6,4 8,6 15,6 14,14 1,14Z M1,4 L1,2 6,2 8,4 14,4 14,6"
-        };
+        });
         dc.PushTransform(new ScaleTransform(ActualWidth / 16, ActualHeight / 16));
         dc.DrawGeometry(null, pen, Geometry.Parse(geometry)); dc.Pop();
     }

@@ -25,7 +25,34 @@ internal static class PropertyLoadingChecks
         check(probe.InfobaseReads==0&&State(database).SessionsDenied is null,"expanding base list reserves unknown flags without reading every database");database.IsSelected=true;await Task.Delay(150);check(probe.InfobaseReads==1&&State(database).ScheduledJobsDenied is null,"selecting a database reads restrictions without properties and preserves unknown on denied access");
         var vault=(CredentialVault)typeof(MainWindow).GetField("credentialVault",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(main)!;await vault.SaveBaseAsync("tree-check",ConsoleFixture.ClusterId,"21111111-2222-3333-4444-555555555555","BaseAdmin","test-password",false);
         other.IsSelected=true;await Task.Delay(100);database.IsSelected=true;await Task.Delay(400);Console.WriteLine($"TREE reads={probe.InfobaseReads} jobs={State(database).ScheduledJobsDenied} sessions={State(database).SessionsDenied} status={main.Status.Text}");check(State(database).ScheduledJobsDenied==true&&State(database).SessionsDenied==false&&State(other).SessionsDenied is null,"tree indicators use per-base credentials and do not leak states to another database");
-        foreach(var theme in new[]{"Light","Dark"}) {App.SetTheme(theme);Program.Render(main,Path.Combine(output,"tree-known-"+theme+".png"),1440,900);State(database).Unavailable();Program.Render(main,Path.Combine(output,"tree-unknown-"+theme+".png"),1000,620);State(database).Load(new RacRecord{["scheduled-jobs-deny"]="on",["sessions-deny"]="off"});}
+        bases.IsSelected=true;await Task.Delay(250);App.SetTheme("Dark");main.TreeColumn.Width=new GridLength(320);
+        Program.Render(main,Path.Combine(output,"console-release.png"),1440,900);
+        bases.Items.Clear();
+        var examples=new List<(InfobaseStatus State,Grid Header,Border Hover,TextBlock Name)>();
+        foreach(var (jobs,sessions,label) in new[]{("off","off","Свободная база"),("on","off","Регламентные задания"),("off","on","Начало сеансов"),("on","on","Оба запрета"),("","","Неизвестное состояние")})
+        {
+            var state=new InfobaseStatus();state.Load(new RacRecord{["scheduled-jobs-deny"]=jobs,["sessions-deny"]=sessions});if(jobs.Length==0)state.Unavailable();
+            var header=(Grid)ConsolePresentation.InfobaseHeader(label+" с очень длинным названием для проверки дерева",state);
+            var hover=header.Children.OfType<Border>().Single();var name=header.Children.OfType<TextBlock>().Single();
+            bases.Items.Add(new TreeViewItem{Header=header});examples.Add((state,header,hover,name));
+        }
+        foreach(var theme in new[]{"Light","Dark"}) foreach(var width in new[]{320,220})
+        {
+            App.SetTheme(theme);main.TreeColumn.Width=new GridLength(width);
+            Program.Render(main,Path.Combine(output,$"tree-icons-{theme}-{width}.png"),1000,620);
+            foreach(var example in examples)
+            {
+                var icon=(ConsoleIcon)example.Hover.Child;var namePosition=example.Name.TranslatePoint(new Point(),example.Header);var position=example.Hover.TranslatePoint(new Point(),example.Header);var inTree=example.Hover.TranslatePoint(new Point(),main.Navigation);
+                check(!icon.Focusable&&!icon.IsHitTestVisible&&icon.Kind==example.State.Icon.Kind,"one readonly icon represents the combined restriction state "+example.State.State);
+                check(position.X>=namePosition.X+example.Name.ActualWidth&&Math.Abs(position.Y+example.Hover.ActualHeight/2-namePosition.Y-example.Name.ActualHeight/2)<2,"restriction icon stays beside the name on the same row "+theme+width);
+                check(inTree.X+example.Hover.ActualWidth<=main.Navigation.ActualWidth+1,"restriction icon remains inside the narrow tree "+theme+width);
+                check(ReferenceEquals(main.Navigation.InputHitTest(new Point(inTree.X+example.Hover.ActualWidth/2,inTree.Y+example.Hover.ActualHeight/2)),example.Hover),"readonly icon retains its hover target "+theme+width);
+                check(example.Hover.ToolTip.ToString()!.StartsWith(example.State.Icon.Summary,StringComparison.Ordinal),"combined tooltip starts with the exact restriction summary");
+            }
+        }
+        var first=examples[0];first.State.Unavailable();await Task.Delay(30);
+        check(((ConsoleIcon)first.Hover.Child).Kind=="restriction-unknown"&&first.Hover.ToolTip.ToString()!.Contains("неизвестно"),"failed reads replace green availability with the unknown icon and tooltip");
+        main.TreeColumn.Width=new GridLength(320);
     }
     private sealed class Probe(IRacTransport inner):IRacTransport
     {

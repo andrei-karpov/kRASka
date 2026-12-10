@@ -32,8 +32,8 @@ public partial class MainWindow
     private static string Address(ConnectionSettings value) => value.UseWindowsAuthentication ? value.AgentEndpoint : value.Endpoint;
     private ConnectionBookmark? ServerProfile(string id) => preferences.Connections.FirstOrDefault(b => b.Id == id) ?? drafts.GetValueOrDefault(id);
     private static string ServerName(ConnectionBookmark profile) => profile.Name.Length > 0 ? profile.Name : "Новый сервер";
-    private static StackPanel ServerHeader(string name, bool connected)
-    { var header = ConsolePresentation.TreeHeader(name, "server"); var state = Ui.Text(connected ? "●" : "○", 12, true); state.Margin = new(8, 0, 0, 0); state.ToolTip = connected ? "Подключён" : "Не подключён"; state.SetResourceReference(TextBlock.ForegroundProperty, connected ? "Good" : "Muted"); header.Children.Add(state); return header; }
+    private static Grid ServerHeader(string name, bool connected)
+    { var header = ConsolePresentation.TreeHeader(name, "server"); header.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); var state = Ui.Text(connected ? "●" : "○", 12, true); state.Margin = new(8, 0, 0, 0); state.ToolTip = connected ? "Подключён" : "Не подключён"; state.SetResourceReference(TextBlock.ForegroundProperty, connected ? "Good" : "Muted"); Grid.SetColumn(state, 2); header.Children.Add(state); return header; }
     private TreeViewItem ServerRoot()
     {
         if (Navigation.Items.OfType<TreeViewItem>().FirstOrDefault() is { } existing) return existing;
@@ -52,7 +52,7 @@ public partial class MainWindow
         if (ServerNode(profile.Id) is not null) return;
         var title = ServerName(profile); var node = Node(title, new(Sections.Clusters, new(), Container: true, Caption: title), "server"); node.Header = ServerHeader(title, false); node.Uid = profile.Id;
         node.ToolTip = "Не подключено · " + Address(profile.Settings);
-        if (node.Header is StackPanel header) foreach (var text in header.Children.OfType<TextBlock>()) text.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        if (node.Header is Panel header) foreach (var text in header.Children.OfType<TextBlock>()) text.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         ServerRoot().Items.Add(node);
     }
     private void InitializeServerConnections()

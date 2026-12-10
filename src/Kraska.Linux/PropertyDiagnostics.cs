@@ -66,8 +66,29 @@ public sealed partial class MainWindow
             Check(probe.InfobaseReads==0,"expanding base list does not read every infobase");tree.SelectedItem=database;await Task.Delay(150);Check(probe.InfobaseReads==1&&database.Restrictions!.SessionsDenied is null,"selection reads only the chosen base and preserves unknown on denied access");
             await vault.SaveBaseAsync("property-check",context.Cluster!,database.Context.Infobase!,"BaseAdmin","test-password",false);tree.SelectedItem=other;await Task.Delay(150);tree.SelectedItem=database;await Task.Delay(150);Check(database.Restrictions!.ScheduledJobsDenied==true&&database.Restrictions.SessionsDenied==false&&other.Restrictions!.SessionsDenied is null,"tree indicators use per-base credentials without opening properties");
             Check(records.Single().Get("scheduled-jobs-deny")=="on"&&records.Single().Get("sessions-deny")=="off"&&database.Restrictions.ScheduledJobsDenied==true&&database.Restrictions.SessionsDenied==false,"detail table and tree use the same restriction values");
-            foreach(var theme in new[]{ThemeVariant.Light,ThemeVariant.Dark}){Application.Current!.RequestedThemeVariant=theme;Width=1000;Height=620;await Idle();Capture("tree-known-"+theme.Key);database.Restrictions.Unavailable();await Idle();Capture("tree-unknown-"+theme.Key);database.Restrictions.Load(new RacRecord{["scheduled-jobs-deny"]="on",["sessions-deny"]="off"});}
-            Check(true,"properties matrix completed"); await File.WriteAllTextAsync(Path.Combine(output,"result.json"),JsonSerializer.Serialize(new{passed=true,checks},new JsonSerializerOptions{WriteIndented=true}));
+            parent.Children.Clear();var examples=new List<Nav>();
+            foreach(var (jobs,sessions,label) in new[]{("off","off","Свободная база"),("on","off","Регламентные задания"),("off","on","Начало сеансов"),("on","on","Оба запрета"),("","","Неизвестное состояние")})
+            {
+                var node=new Nav(label+" с очень длинным названием для проверки дерева","property-check",Sections.Infobases,context,new RacRecord{["name"]=label});
+                node.Restrictions!.Load(new RacRecord{["scheduled-jobs-deny"]=jobs,["sessions-deny"]=sessions});if(jobs.Length==0)node.Restrictions.Unavailable();parent.Children.Add(node);examples.Add(node);
+            }
+            foreach(var theme in new[]{ThemeVariant.Light,ThemeVariant.Dark}) foreach(var width in new[]{300,220})
+            {
+                Application.Current!.RequestedThemeVariant=theme;Width=1000;Height=620;workspace.ColumnDefinitions[0].Width=new GridLength(width);await Idle();Capture($"tree-icons-{theme.Key}-{width}");
+                foreach(var example in examples)
+                {
+                    var item=tree.GetVisualDescendants().OfType<TreeViewItem>().Single(t=>ReferenceEquals(t.DataContext,example)||ReferenceEquals(t.Header,example));
+                    var name=item.GetVisualDescendants().OfType<TextBlock>().Single(t=>t.Text==example.Caption);var icon=item.GetVisualDescendants().OfType<RestrictionIcon>().Single();var hover=(Border)icon.Parent!;
+                    Check(!icon.Focusable&&!icon.IsHitTestVisible&&icon.Visual!.Kind==example.Restrictions!.Icon.Kind,"one readonly icon represents the combined state "+example.Restrictions!.State);
+                    var namePosition=name.TranslatePoint(new Point(),tree)!.Value;var position=hover.TranslatePoint(new Point(),tree)!.Value;
+                    Check(position.X>=namePosition.X+name.Bounds.Width&&Math.Abs(position.Y+hover.Bounds.Height/2-namePosition.Y-name.Bounds.Height/2)<2,"icon stays beside the name on the same row "+theme.Key+width);
+                    Check(position.X+hover.Bounds.Width<=tree.Bounds.Width+1,"icon remains inside the narrow tree "+theme.Key+width);
+                    Check(hover.IsHitTestVisible&&ToolTip.GetTip(hover)!.ToString()!.StartsWith(example.Restrictions.Icon.Summary,StringComparison.Ordinal),"readonly icon keeps the exact combined hover summary");
+                }
+            }
+            examples[0].Restrictions!.Unavailable();await Idle();
+            var firstItem=tree.GetVisualDescendants().OfType<TreeViewItem>().Single(t=>ReferenceEquals(t.DataContext,examples[0])||ReferenceEquals(t.Header,examples[0]));
+            Check(firstItem.GetVisualDescendants().OfType<RestrictionIcon>().Single().Visual!.Kind=="restriction-unknown","failed read replaces green availability with unknown");            Check(true,"properties matrix completed"); await File.WriteAllTextAsync(Path.Combine(output,"result.json"),JsonSerializer.Serialize(new{passed=true,checks},new JsonSerializerOptions{WriteIndented=true}));
         }
         catch(Exception ex) { await File.WriteAllTextAsync(Path.Combine(output,"result.json"),JsonSerializer.Serialize(new{passed=false,checks,error=ex.ToString()},new JsonSerializerOptions{WriteIndented=true})); }
         Close();
