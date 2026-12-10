@@ -28,14 +28,15 @@ def publish(report, destination, commit):
     message = f'{percent:.1f}%'
     color = '#4c1' if percent >= 80 else '#dfb317' if percent >= 60 else '#e05d44'
     destination.mkdir(parents=True, exist_ok=True)
-    badge = {'schemaVersion': 1, 'label': 'Core lines', 'message': message, 'color': color}
+    label = 'покрытие ядра'
+    badge = {'schemaVersion': 1, 'label': label, 'message': message, 'color': color}
     summary = {'commit': commit, 'module': 'RasConsole.Core', 'metric': 'lines',
                'covered': covered, 'total': total, 'percent': round(percent, 1)}
     (destination / 'badge.json').write_text(json.dumps(badge) + '\n', encoding='utf-8')
     (destination / 'summary.json').write_text(json.dumps(summary) + '\n', encoding='utf-8')
-    (destination / 'badge.svg').write_text(f'''<svg xmlns="http://www.w3.org/2000/svg" width="145" height="20" role="img" aria-label="Core lines: {message}">
-<title>Core lines: {message}</title><path fill="#555" d="M0 0h83v20H0z"/><path fill="{color}" d="M83 0h62v20H83z"/>
-<g fill="#fff" text-anchor="middle" font-family="Verdana,Arial,sans-serif" font-size="11"><text x="41.5" y="14">Core lines</text><text x="114" y="14">{message}</text></g></svg>\n''', encoding='utf-8')
+    (destination / 'badge.svg').write_text(f'''<svg xmlns="http://www.w3.org/2000/svg" width="174" height="20" role="img" lang="ru" aria-label="{label}: {message}">
+<title>{label}: {message}</title><path fill="#555" d="M0 0h112v20H0z"/><path fill="{color}" d="M112 0h62v20H112z"/>
+<g fill="#fff" text-anchor="middle" font-family="Verdana,Arial,sans-serif" font-size="11"><text x="56" y="14">{label}</text><text x="143" y="14">{message}</text></g></svg>\n''', encoding='utf-8')
     commit_url = f'https://github.com/andrei-karpov/kRASka/commit/{commit}'
     (destination / 'index.html').write_text(f'''<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

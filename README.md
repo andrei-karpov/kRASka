@@ -2,10 +2,9 @@
 
 # kRASka
 
-[![Последний выпуск](https://img.shields.io/github/v/release/andrei-karpov/kRASka?style=flat-square&logo=github&label=release&color=A8501F)](https://github.com/andrei-karpov/kRASka/releases/latest)
-[![Звёзды](https://img.shields.io/github/stars/andrei-karpov/kRASka?style=flat-square&logo=github)](https://github.com/andrei-karpov/kRASka/stargazers)
-[![Скачивания файлов всех выпусков](https://img.shields.io/github/downloads/andrei-karpov/kRASka/total?style=flat-square&logo=github&color=2878B5)](https://github.com/andrei-karpov/kRASka/releases)
-[![Покрытие строк Core](https://andrei-karpov.github.io/kRASka/coverage/badge.svg)](https://andrei-karpov.github.io/kRASka/coverage/)
+[![Последний релиз](https://img.shields.io/github/v/release/andrei-karpov/kRASka?label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7)](https://github.com/andrei-karpov/kRASka/releases/latest)
+[![Загрузки файлов релизов](https://img.shields.io/github/downloads/andrei-karpov/kRASka/total?label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8)](https://github.com/andrei-karpov/kRASka/releases)
+[![Покрытие строк ядра](https://img.shields.io/endpoint?url=https%3A%2F%2Fandrei-karpov.github.io%2FkRASka%2Fcoverage%2Fbadge.json&label=%D0%BF%D0%BE%D0%BA%D1%80%D1%8B%D1%82%D0%B8%D0%B5%20%D1%8F%D0%B4%D1%80%D0%B0)](https://andrei-karpov.github.io/kRASka/coverage/)
 
 Портативная консоль администрирования 1С:Предприятия для Windows и Linux x64. Управление кластерами через RAC/RAS, независимые подключения к нескольким серверам, перенос профилей безопасности через JSON. В Windows доступен вход текущей учётной записью ОС через COM.
 
