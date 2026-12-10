@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
- <PropertyGroup><OutputType>WinExe</OutputType><AssemblyName>kRASka.Linux</AssemblyName><RootNamespace>Kraska.Linux</RootNamespace><Version>1.11.1</Version><ApplicationTitle>kRASka</ApplicationTitle><Description>Консоль администрирования 1С</Description></PropertyGroup>
+ <PropertyGroup><OutputType>WinExe</OutputType><AssemblyName>kRASka.Linux</AssemblyName><RootNamespace>Kraska.Linux</RootNamespace><Version>1.11.2</Version><ApplicationTitle>kRASka</ApplicationTitle><Description>Консоль администрирования 1С</Description></PropertyGroup>
  <ItemGroup><PackageReference Include="Avalonia" Version="11.3.13"/><PackageReference Include="Avalonia.Desktop" Version="11.3.13"/><PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.13"/><PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.13"/></ItemGroup>
  <ItemGroup><ProjectReference Include="../RasConsole.Core/RasConsole.Core.csproj"/><AvaloniaResource Include="Assets/**"/></ItemGroup>
 </Project>

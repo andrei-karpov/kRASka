@@ -90,7 +90,7 @@ try
     }
     await OperatorTests.RunAsync(root, Fixture("8.3.27.2342"), Check);
     await CredentialTests.RunAsync(Fixture("8.3.27.2342"), Check);
-    PropertyFormTests.Run(Check);
+    PropertyFormTests.Run(root, Check);
     if (args.Contains("--admin-integration"))
     {
         var st = new ConnectionSettings { RacPath = "C:\\Program Files\\1cv8\\8.3.27.2342\\bin\\rac.exe", Endpoint = "127.0.0.1:2545" }; var tr = new RacTransport(st); var cap = await CapabilityProvider.DiscoverAsync(tr); var svc = new AdministrationService(tr, cap, st);

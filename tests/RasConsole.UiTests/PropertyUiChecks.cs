@@ -41,6 +41,26 @@ internal static class PropertyUiChecks
         if(await Task.WhenAny(shown,Task.Delay(3000))!=shown) throw new Exception(editor.Error.Text); await shown;
         check(saved?.GetValueOrDefault("descr") == "" && saved.GetValueOrDefault("config") == "no" && !saved.ContainsKey("crypto"), "property UI saves explicit clears and boolean changes without unrelated fields");
         var caps = new ConsoleFixture().Service(root).Capabilities;
+        var counter = new RacRecord { ["name"]="Счётчик потребления",["collection-time"]="60",["group"]="users",["filter-type"]="all",["filter"]="",["duration"]="analyze",["cpu-time"]="not-analyze" };
+        var analysisNames = caps.OptionsFor("counter update").Values.Where(s => s.BooleanValues?.Yes == "analyze").Select(s => s.Name).ToArray();
+        foreach (var theme in new[] { "Light", "Dark" })
+        {
+            App.SetTheme(theme);
+            var dialog = new FormDialog(main,"Счётчик потребления") { Width=940, Height=double.NaN,MinHeight=280 };
+            var form = new PropertyForm(caps.OptionsFor("counter update").Values.Where(s=>s.Name!="cluster"&&!s.Name.StartsWith("cluster-",StringComparison.Ordinal)),counter,"name",kind:"counter"); dialog.Body.Children.Add(form); var display=dialog.ShowAsync();
+            form.Groups!.SelectedItem=form.Groups.Items.Cast<TabItem>().Single(t=>t.Header?.ToString()=="Показатели"); await Idle();
+            check(analysisNames.Length==11 && analysisNames.All(n=>form.FieldInput(n) is CheckBox), "all analysis fields render as checkboxes " + theme);
+            check(form.FieldInput("group") is ComboBox, "two distinct grouping modes remain selectable " + theme);
+            var duration=(CheckBox)form.FieldInput("duration"); var cpu=(CheckBox)form.FieldInput("cpu-time"); var memory=(CheckBox)form.FieldInput("memory");
+            check(duration.IsChecked==true && cpu.IsChecked==false && memory.IsChecked is null, "analysis checkboxes load positive negative and unknown states " + theme);
+            check(!form.Values().ContainsKey("memory") && !form.Values().ContainsKey("duration"), "viewing counter properties writes no analysis changes " + theme);
+            duration.IsChecked=false;cpu.IsChecked=true;
+            check(form.Values().GetValueOrDefault("duration")=="not-analyze" && form.Values().GetValueOrDefault("cpu-time")=="analyze", "counter checkbox changes preserve RAC wire tokens " + theme);
+            form.Reload(counter);
+            check(duration.IsChecked==true && cpu.IsChecked==false && memory.IsChecked is null && !form.Values().ContainsKey("cpu-time"), "counter reload restores baseline and unknown state " + theme);
+            foreach(var size in new[]{(1440,900),(1000,620),(820,540)}) { Program.Render(main,Path.Combine(output,$"counter-{theme}-{size.Item1}.png"),size.Item1,size.Item2);await Idle();check(dialog.BodyScroll.ScrollableWidth<1,"analysis tab has no horizontal overflow "+theme+size.Item1); }
+            dialog.Close();await display;
+        }
         var cases = new[] { ("cluster", "Кластер", "cluster", "cluster update", new RacRecord { ["cluster"]="11111111-2222-3333-4444-555555555555",["name"]="Рабочий кластер",["host"]="server-01",["port"]="1541",["security-level"]="0",["lifetime-limit"]="0",["max-memory-size"]="0" }), ("acl", "Виртуальный каталог", "alias", "profile acl directory update", new RacRecord { ["alias"]="/temp",["physicalPath"]="/srv/1c/temp",["descr"]="Временные файлы",["allowedRead"]="yes",["allowedWrite"]="no" }), ("process", "Рабочий процесс", "process", "", new RacRecord { ["process"]="11111111-2222-3333-4444-555555555555",["pid"]="4210",["host"]="server-01",["port"]="1560",["running"]="yes",["memory-size"]="1048576" }), ("infobase","Информационная база","infobase","infobase update",new RacRecord { ["infobase"]="21111111-2222-3333-4444-555555555555",["name"]="Информационная база",["descr"]="Рабочая база",["dbms"]="PostgreSQL",["db-server"]="database-01",["db-name"]="accounting",["sessions-deny"]="off" }) };
         foreach (var (kind,title,key,command,record) in cases) foreach (var theme in new[] { "Light", "Dark" })
         {

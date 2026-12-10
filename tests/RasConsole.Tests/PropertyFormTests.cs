@@ -3,9 +3,27 @@ using RasConsole.Core.Platform;
 
 internal static class PropertyFormTests
 {
-    internal static void Run(Action<bool, string> check)
+    internal static void Run(string root, Action<bool, string> check)
     {
         var slash = PropertySchema.Fields([new("kill-by-memory-with-dump", "<yes/no>", "")], new RacRecord { ["kill-by-memory-with-dump"] = "no" }, "cluster").Single(); check(slash.Boolean && slash.Value == "no", "vendor slash boolean syntax remains a checkbox");
+        foreach (var (syntax, yes, no) in new[] { ("<analyze|not-analyze>", "analyze", "not-analyze"), ("<not-analyze | analyze>", "analyze", "not-analyze"), ("<analyze/not-analyze>", "analyze", "not-analyze"), ("<deny|allow>", "allow", "deny"), ("0|1", "1", "0"), ("<enabled|disabled>", "enabled", "disabled"), ("<cache|no-cache>", "cache", "no-cache"), ("<all|none>", "all", "none") })
+        {
+            var field = PropertySchema.Fields([new("option", syntax, "")], new RacRecord { ["option"] = no }, "name").Single();
+            check(field.Boolean && field.Yes == yes && field.No == no && field.Value == no && field.Read(false, null) is null, "binary vocabulary loads its own false token without a write: " + syntax);
+            field.Change(field.Yes); check(field.Read(false, null) == yes, "checking sends the original positive token: " + syntax);
+            field.Load(new RacRecord { ["option"] = yes }); field.Change(field.No); check(field.Read(false, null) == no, "unchecking sends the original negative token: " + syntax);
+            field.Load(new RacRecord()); check(field.Value is null && field.Read(false, null) is null, "missing binary state stays unknown and is omitted: " + syntax);
+            field.Load(new RacRecord { ["option"] = "future-state" }); check(field.Value is null && field.Read(false, null) is null, "unrecognized binary output never becomes false: " + syntax);
+        }
+        foreach (var syntax in new[] { "users|data-separation", "performance|memory", "main|normal", "list|full", "<number|current-call>", "yes|no|auto", "yes|yes" })
+            check(!new PropertyField(new("mode", syntax, ""), "name", "counter").Boolean, "modes and open-ended values are not mistaken for boolean: " + syntax);
+        foreach (var version in new[] { "8.3.24.1586", "8.3.25.1633", "8.3.27.2342" })
+        {
+            var caps = new PlatformCapabilities(); CapabilityProvider.ParseHelp(caps, "counter", File.ReadAllText(Path.Combine(root, "tests", "Fixtures", "rac-help", version, "counter.txt")));
+            var counterFields = PropertySchema.Fields(caps.OptionsFor("counter update").Values, new RacRecord(), "name", "counter");
+            check(counterFields.Count(f => f.Boolean && f.Yes == "analyze" && f.No == "not-analyze" && f.Group == "Показатели") == 11, version + " all counter analysis switches are booleans");
+            check(counterFields.Single(f => f.Name == "group").Spec.Choices.Length == 2 && !counterFields.Single(f => f.Name == "group").Boolean, version + " grouping stays a two-mode choice");
+        }
         var status = new InfobaseStatus(); check(status.SessionsDenied is null && status.ScheduledJobsDenied is null, "unread infobase states remain unknown"); status.Load(new RacRecord { ["sessions-deny"] = "on", ["scheduled-jobs-deny"] = "off" }); check(status.SessionsDenied == true && status.ScheduledJobsDenied == false, "infobase states interpret both restriction values independently"); status.Unavailable(); check(status.SessionsDenied is null && status.ScheduledJobsDenied is null, "read failure never presents a restriction as disabled");
         var original = new RacRecord { ["name"] = "Profile", ["descr"] = "Описание", ["config"] = "1", ["crypto"] = "0" };
         foreach (var (jobs, sessions, expected) in new[] { ("off", "off", InfobaseRestrictionState.Free), ("on", "off", InfobaseRestrictionState.Jobs), ("off", "on", InfobaseRestrictionState.Sessions), ("on", "on", InfobaseRestrictionState.All), ("on", "", InfobaseRestrictionState.Unknown), ("", "off", InfobaseRestrictionState.Unknown) })

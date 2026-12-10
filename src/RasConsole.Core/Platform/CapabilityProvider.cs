@@ -3,20 +3,37 @@ using RasConsole.Core.Rac;
 
 namespace RasConsole.Core.Platform;
 
+public sealed record BooleanOptionValues(string Yes, string No)
+{
+    public static BooleanOptionValues? From(IReadOnlyList<string> choices)
+    {
+        if (choices.Count != 2 || choices.Any(string.IsNullOrWhiteSpace) || string.Equals(choices[0], choices[1], StringComparison.OrdinalIgnoreCase)) return null;
+        string? Find(string token) => choices.FirstOrDefault(value => string.Equals(value, token, StringComparison.OrdinalIgnoreCase));
+        foreach (var (yes, no) in new[] { ("yes", "no"), ("true", "false"), ("on", "off"), ("1", "0"), ("enable", "disable"), ("enabled", "disabled"), ("allow", "deny"), ("allowed", "denied"), ("all", "none") })
+            if (Find(yes) is { } positive && Find(no) is { } negative) return new(positive, negative);
+        foreach (var positive in choices)
+            foreach (var prefix in new[] { "not-", "no-", "non-" })
+                if (Find(prefix + positive) is { } negative) return new(positive, negative);
+        return null;
+    }
+}
+
 public sealed record OptionSpec(string Name, string Syntax, string Description)
 {
     public bool Required => Regex.IsMatch(Description, @"^\s*(?:\(\s*(?:обязательн(?:ый|ая|ое)|required)\s*\)|required\b)", RegexOptions.IgnoreCase);
     public bool IsFlag => Syntax.Length == 0;
     public bool Secret => Name.Contains("pwd", StringComparison.OrdinalIgnoreCase) || Name.Contains("password", StringComparison.OrdinalIgnoreCase) && !Name.Contains("auth", StringComparison.OrdinalIgnoreCase);
+    public BooleanOptionValues? BooleanValues => BooleanOptionValues.From(Choices);
     public string[] Choices
     {
         get
         {
-            var syntax = Syntax.Trim('<', '>');
-            if (syntax is "yes/no" or "on/off" or "true/false") return syntax.Split('/');
+            var syntax = Syntax.Trim().Trim('<', '>').Trim();
+            var slash = syntax.Split('/', StringSplitOptions.TrimEntries);
+            if (BooleanOptionValues.From(slash) is not null) return slash;
             return syntax.Contains('|') && !syntax.Contains('[') && !syntax.Contains("name", StringComparison.OrdinalIgnoreCase)
                 && !syntax.Contains("number", StringComparison.OrdinalIgnoreCase) && !syntax.Contains("seconds", StringComparison.OrdinalIgnoreCase)
-                ? syntax.Split('|') : [];
+                ? syntax.Split('|', StringSplitOptions.TrimEntries) : [];
         }
     }
 }

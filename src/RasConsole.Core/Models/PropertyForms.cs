@@ -7,15 +7,17 @@ namespace RasConsole.Core.Models;
 
 public sealed class PropertyField(OptionSpec spec, string key, string kind)
 {
+    private readonly BooleanOptionValues? booleanValues = spec.BooleanValues;
     public OptionSpec Spec { get; } = spec;
     public string Name => Spec.Name;
-    public string Label => FieldLabels.Label(Name);
+    public string Label => Boolean && Yes.Equals("analyze", StringComparison.OrdinalIgnoreCase) && Spec.Description.StartsWith("анализировать ", StringComparison.OrdinalIgnoreCase)
+        ? char.ToUpper(Spec.Description[0], CultureInfo.CurrentCulture) + Spec.Description[1..] : FieldLabels.Label(Name);
     public bool IsKey => Name == key;
-    public bool Boolean => Spec.Choices.Length == 2 && (Spec.Choices.Contains("yes") && Spec.Choices.Contains("no") || Spec.Choices.Contains("true") && Spec.Choices.Contains("false") || Spec.Choices.Contains("on") && Spec.Choices.Contains("off"));
-    public string Yes => Spec.Choices.Contains("yes") ? "yes" : Spec.Choices.Contains("true") ? "true" : "on";
-    public string No => Spec.Choices.Contains("no") ? "no" : Spec.Choices.Contains("false") ? "false" : "off";
+    public bool Boolean => booleanValues is not null;
+    public string Yes => booleanValues?.Yes ?? throw new InvalidOperationException("Field is not boolean");
+    public string No => booleanValues?.No ?? throw new InvalidOperationException("Field is not boolean");
     public bool FullWidth => Name is "descr" or "publickey" or "physicalPath" or "wild" or "url" or "hash" or "denied-message" or "cluster" or "infobase" or "server" or "process" or "session" or "connection" or "manager" || Spec.Syntax == "<uuid>" || Name.Contains("roles", StringComparison.Ordinal) || Name.Contains("modules-", StringComparison.Ordinal) || Name.Contains("connection-string", StringComparison.Ordinal) || Name.Contains("path", StringComparison.OrdinalIgnoreCase);
-    public string Group => PropertySchema.Group(kind, Name);
+    public string Group => Boolean && Yes.Equals("analyze", StringComparison.OrdinalIgnoreCase) ? "Показатели" : PropertySchema.Group(kind, Name);
     public bool Present { get; private set; }
     public string Original { get; private set; } = "";
     public string? Value { get; private set; }
@@ -25,7 +27,7 @@ public sealed class PropertyField(OptionSpec spec, string key, string kind)
         var source = Name == "full-privileged-mode" && record?.ContainsKey(Name) != true ? "priv" : Name;
         Present = record?.ContainsKey(source) == true;
         Original = record?.Get(source) ?? "";
-        if (Boolean) Original = Original.ToLowerInvariant() switch { "1" or "yes" or "true" or "on" => Yes, "0" or "no" or "false" or "off" => No, _ => Original };
+        if (Boolean) Original = string.Equals(Original, Yes, StringComparison.OrdinalIgnoreCase) ? Yes : string.Equals(Original, No, StringComparison.OrdinalIgnoreCase) ? No : Original.ToLowerInvariant() switch { "1" or "yes" or "true" or "on" => Yes, "0" or "no" or "false" or "off" => No, _ => Original };
         Value = Spec.Secret ? "" : Boolean && Original != Yes && Original != No ? null : Original; Touched = false;
     }
     public void Change(string? value) { Value = value; Touched = true; }

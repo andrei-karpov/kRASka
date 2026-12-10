@@ -72,7 +72,7 @@ public sealed partial class MainWindow : Window
         var stateIndex = Array.IndexOf(args, "--state"); directory = stateIndex >= 0 && stateIndex + 1 < args.Length ? Path.GetFullPath(args[stateIndex + 1]) : AppContext.BaseDirectory;
         Directory.CreateDirectory(directory); preferencesFile = Path.Combine(directory, "workspace.json");
         preferences = OperatorPreferences.Load(preferencesFile); vault = new(preferences); journal = new(Path.Combine(directory, "logs"));
-        Title = "kRASka · 1.11.1"; Width = 1440; Height = 900; MinWidth = 1000; MinHeight = 620; FontSize = 13;
+        Title = "kRASka · 1.11.2"; Width = 1440; Height = 900; MinWidth = 1000; MinHeight = 620; FontSize = 13;
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://kRASka.Linux/Assets/kraska-logo.png")));
         Application.Current!.RequestedThemeVariant = ReadTheme() == "Light" ? ThemeVariant.Light : ThemeVariant.Dark;
         void Paint() { var light = ActualThemeVariant == ThemeVariant.Light; Background = new SolidColorBrush(Color.Parse(light ? "#F3F6FB" : "#111319")); Foreground = new SolidColorBrush(Color.Parse(light ? "#152039" : "#F1F3F8")); grid.Background = new SolidColorBrush(Color.Parse(light ? "#FFFFFF" : "#191C24")); tree.Background = Background; foreach (var card in overlay.Children.OfType<Border>()) PaintCard(card); }

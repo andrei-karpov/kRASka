@@ -44,6 +44,25 @@ public sealed partial class MainWindow
             foreach(var(w,h)in new[]{(1000,620),(820,540),(1440,900)}){Width=w;Height=h;await Task.Delay(350);Check(editor.Groups.SelectedItem==extra&&right.IsChecked==true&&right.IsFocused,"resize retains nondefault tab and focused control "+w);}editor.Groups.SelectedIndex=0;await Idle();
             description.Text = ""; editor.GetVisualDescendants().OfType<CheckBox>().Single(b=>b.Tag?.ToString()=="config").IsChecked = false;
             Check(editor.Values().GetValueOrDefault("descr") == "" && editor.Values().GetValueOrDefault("config") == "no", "explicit clear and false are preserved"); HideCard(); await shown;
+            var counter = new RacRecord { ["name"]="Счётчик потребления",["collection-time"]="60",["group"]="users",["filter-type"]="all",["filter"]="",["duration"]="analyze",["cpu-time"]="not-analyze" };
+            var analysisNames=caps.OptionsFor("counter update").Values.Where(s=>s.BooleanValues?.Yes=="analyze").Select(s=>s.Name).ToArray();
+            foreach(var theme in new[]{ThemeVariant.Light,ThemeVariant.Dark})
+            {
+                Application.Current!.RequestedThemeVariant=theme;
+                var form=new RecordEditor(caps.OptionsFor("counter update").Values,counter,"name",new Dictionary<string,string>(),new AdminContext(Cluster:"11111111-2222-3333-4444-555555555555"),kind:"counter");var display=ShowCard("Счётчик потребления",form);
+                form.Groups!.SelectedItem=form.Groups.ItemsSource!.Cast<TabItem>().Single(t=>t.Header?.ToString()=="Показатели");await Idle();
+                var inputs=form.GetVisualDescendants().OfType<CheckBox>().Where(b=>analysisNames.Contains(b.Tag?.ToString())).ToDictionary(b=>b.Tag!.ToString()!);
+                Check(inputs.Count==11,"all analysis fields render as checkboxes "+theme.Key);
+                var duration=inputs["duration"];var cpu=inputs["cpu-time"];var memory=inputs["memory"];
+                Check(duration.IsChecked==true&&cpu.IsChecked==false&&memory.IsChecked is null,"analysis positive negative and unknown states "+theme.Key);
+                Check(!form.Values().ContainsKey("memory")&&!form.Values().ContainsKey("duration"),"viewing a counter writes no analysis changes "+theme.Key);
+                duration.IsChecked=false;cpu.IsChecked=true;
+                Check(form.Values().GetValueOrDefault("duration")=="not-analyze"&&form.Values().GetValueOrDefault("cpu-time")=="analyze","counter checkbox changes preserve RAC tokens "+theme.Key);
+                form.Reload(counter);
+                Check(duration.IsChecked==true&&cpu.IsChecked==false&&memory.IsChecked is null&&!form.Values().ContainsKey("cpu-time"),"counter reload restores baseline and unknown "+theme.Key);
+                foreach(var(w,h)in new[]{(1440,900),(1000,620),(820,540)}){Width=w;Height=h;await Task.Delay(350);Capture($"counter-{theme.Key}-{w}");Check(form.Bounds.Width<=overlay.Bounds.Width,"counter form fits available width "+theme.Key+w);}
+                HideCard();await display;
+            }
             foreach (var (kind,key,command,record) in new[] {
                 ("cluster","cluster","cluster update",new RacRecord { ["cluster"]="11111111-2222-3333-4444-555555555555",["name"]="Рабочий кластер",["host"]="server-01",["port"]="1541",["kill-by-memory-with-dump"]="no" }),
                 ("acl","alias","profile acl directory update",new RacRecord { ["alias"]="/temp",["descr"]="Временные файлы",["physicalPath"]="/srv/1c/temp",["allowedRead"]="yes",["allowedWrite"]="no" }),
