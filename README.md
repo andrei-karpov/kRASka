@@ -1,6 +1,4 @@
-<img src="docs/brand/kraska-logo.svg" width="72" alt="Логотип kRASka">
-
-# kRASka
+# <img src="docs/brand/kraska-logo.svg" width="40" height="40" align="absmiddle" alt=""> kRASka
 
 [![Последний релиз](https://img.shields.io/github/v/release/andrei-karpov/kRASka?label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7)](https://github.com/andrei-karpov/kRASka/releases/latest)
 [![Загрузки файлов релизов](https://img.shields.io/github/downloads/andrei-karpov/kRASka/total?label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8)](https://github.com/andrei-karpov/kRASka/releases)
