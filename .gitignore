@@ -8,5 +8,6 @@ startup-error.txt
 *.user
 site/
 .cache/
+__pycache__/
 
 

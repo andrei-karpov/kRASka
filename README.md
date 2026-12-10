@@ -2,6 +2,11 @@
 
 # kRASka
 
+[![Последний выпуск](https://img.shields.io/github/v/release/andrei-karpov/kRASka?style=flat-square&logo=github&label=release&color=A8501F)](https://github.com/andrei-karpov/kRASka/releases/latest)
+[![Звёзды](https://img.shields.io/github/stars/andrei-karpov/kRASka?style=flat-square&logo=github)](https://github.com/andrei-karpov/kRASka/stargazers)
+[![Скачивания файлов всех выпусков](https://img.shields.io/github/downloads/andrei-karpov/kRASka/total?style=flat-square&logo=github&color=2878B5)](https://github.com/andrei-karpov/kRASka/releases)
+[![Покрытие строк Core](https://andrei-karpov.github.io/kRASka/coverage/badge.svg)](https://andrei-karpov.github.io/kRASka/coverage/)
+
 Портативная консоль администрирования 1С:Предприятия для Windows и Linux x64. Управление кластерами через RAC/RAS, независимые подключения к нескольким серверам, перенос профилей безопасности через JSON. В Windows доступен вход текущей учётной записью ОС через COM.
 
 [Документация](https://andrei-karpov.github.io/kRASka/) · [Скачать kRASka](https://github.com/andrei-karpov/kRASka/releases/latest)
