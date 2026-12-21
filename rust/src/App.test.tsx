@@ -26,7 +26,7 @@ beforeEach(async () => {
 })
 afterEach(cleanup)
 
-it('maps all 24 original sections to their correct owners and respects help', () => {
+it('quick: maps all 24 original sections to their correct owners and respects help', () => {
   const n = { ...clusterNode('a'), row: connection.rows[0] }
   const sections = children(n, settings.sections, connection.commands)
   expect(sections).toHaveLength(12)
@@ -52,7 +52,7 @@ it('maps all 24 original sections to their correct owners and respects help', ()
     ]).size,
   ).toBe(24)
 })
-it('restores disconnected servers and opens an independent copy without saved passwords', () => {
+it('quick: restores disconnected servers and opens an independent copy without saved passwords', () => {
   expect(calls.some((c) => c.op === 'connect')).toBe(false)
   press('Копировать сервер')
   expect((dialog().getByLabelText('Имя сервера') as HTMLInputElement).value).toContain('копия')
@@ -214,6 +214,22 @@ it('keeps the existing hash on cancellation or read failure, then accepts a newe
   fireEvent.change(hash, { target: { value: old } })
   expect(dialog().queryByText(/Сканер.dll/)).toBeNull()
   expect(calls.some((c) => c.op === 'save')).toBe(false)
+})
+
+it('quick: reports a saved profile with an unusual checksum without starting an import', async () => {
+  await enter()
+  await choose('Профили безопасности')
+  await choose('Профиль ограничений')
+  press('Другие действия')
+  const warning = 'Внешняя компонента «Сканер» — 32 Б'
+  ipc.mockResolvedValueOnce({ warning })
+  fireEvent.click(screen.getByText('Сохранить профиль в JSON…'))
+  await screen.findByText(/Внешняя компонента «Сканер»/)
+  expect(screen.getByRole('status').textContent).toContain('Профиль «Профиль ограничений» сохранён')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  press('Скрыть сведения о хешах')
+  expect(screen.queryByText(/Внешняя компонента «Сканер»/)).toBeNull()
+  expect(calls.some((c) => c.op === 'profileApply')).toBe(false)
 })
 
 it('requires a plan before updating security profiles', async () => {

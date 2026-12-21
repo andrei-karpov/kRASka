@@ -1,22 +1,28 @@
-//! Private stdio bridge to the 1.12.1 administration model.
-//! Process execution and native file selection stay on the Rust side.
-use kraska_core::Rac;
+//! Native commands. Only OS-selected files are forwarded to the administration engine.
+use crate::native::Engine;
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
-    io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
-    process::{Child, ChildStdin, Command, Stdio},
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Mutex, OnceLock},
 };
 use tauri::State;
 use tokio::sync::oneshot;
-
 type Result<T> = std::result::Result<T, String>;
-type Replies = Arc<Mutex<HashMap<u32, oneshot::Sender<Result<Value>>>>>;
-type Input = Arc<Mutex<Option<ChildStdin>>>;
-const RAS: &str = if cfg!(windows) { "ras.exe" } else { "ras" };
+pub(super) const RAS: &str = if cfg!(windows) { "ras.exe" } else { "ras" };
 
+#[derive(Default)]
+pub struct Bridge {
+    engine: OnceLock<Result<Engine>>,
+    pending: Mutex<HashMap<u32, oneshot::Sender<()>>>,
+}
+impl Bridge {
+    pub fn shutdown(&self) {
+        if let Some(Ok(engine)) = self.engine.get() {
+            engine.shutdown()
+        }
+    }
+}
 fn remember(tools: &Mutex<Vec<PathBuf>>, path: &Path, name: &str) {
     if path.is_absolute()
         && path.file_name().and_then(|s| s.to_str()) == Some(name)
@@ -28,134 +34,6 @@ fn remember(tools: &Mutex<Vec<PathBuf>>, path: &Path, name: &str) {
         }
     }
 }
-const LOST:&str="Модуль 1.12.1 недоступен. Проверьте папку compat и .NET 8. Перед повтором изменения перечитайте состояние.";
-#[derive(Default)]
-pub struct Bridge(OnceLock<Result<Pipe>>);
-struct Pipe {
-    process: Mutex<Child>,
-    input: Input,
-    replies: Replies,
-}
-
-fn send(pipe: &Input, data: Value) -> Result<()> {
-    let line = serde_json::to_vec(&data).map_err(|e| e.to_string())?;
-    let mut guard = pipe.lock().unwrap();
-    let input = guard.as_mut().ok_or(LOST)?;
-    input
-        .write_all(&line)
-        .and_then(|_| input.write_all(b"\n"))
-        .map_err(|_| LOST.to_string())
-}
-
-impl Drop for Pipe {
-    fn drop(&mut self) {
-        self.input.lock().unwrap().take();
-        let process = self.process.get_mut().unwrap();
-        let _ = process.wait();
-    }
-}
-
-impl Pipe {
-    fn start() -> Result<Self> {
-        let mut dir = std::env::current_exe().map_err(|e| e.to_string())?;
-        dir.pop();
-        #[cfg(test)]
-        if let Some(base) = std::env::var_os("KRASKA_TEST_BUILD") {
-            dir = base.into();
-        }
-        let exe = dir.join("compat").join(if cfg!(windows) {
-            "kraska-compat.exe"
-        } else {
-            "kraska-compat"
-        });
-        let mut cmd = Command::new(exe);
-        let state = std::env::var_os("KRASKA_STATE_DIR")
-            .map(PathBuf::from)
-            .unwrap_or(dir);
-        cmd.arg("--pipe")
-            .arg(state)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x0800_0000);
-        }
-        let mut child = cmd.spawn().map_err(|_| LOST.to_string())?;
-        let input = Arc::new(Mutex::new(child.stdin.take()));
-        let mut reader = BufReader::new(child.stdout.take().ok_or(LOST)?);
-        let replies: Replies = Default::default();
-        let pending = replies.clone();
-        let sink = input.clone();
-        std::thread::spawn(move || {
-            let jobs: Arc<Mutex<HashMap<u64, oneshot::Sender<()>>>> = Default::default();
-            let mut line = String::new();
-            loop {
-                line.clear();
-                if !matches!(reader.read_line(&mut line),Ok(n) if n>0) {
-                    break;
-                }
-                let Ok(msg) = serde_json::from_str::<Value>(line.trim_start_matches('\u{feff}'))
-                else {
-                    break;
-                };
-                if let Some(id) = msg["run"].as_u64() {
-                    let exe = PathBuf::from(msg["exe"].as_str().unwrap_or_default());
-                    let args = serde_json::from_value::<Vec<String>>(msg["args"].clone())
-                        .unwrap_or_default();
-                    let (tx, rx) = oneshot::channel();
-                    jobs.lock().unwrap().insert(id, tx);
-                    let writer = sink.clone();
-                    let tracked = jobs.clone();
-                    tauri::async_runtime::spawn(async move {
-                        let result = tokio::select! {
-                            _=rx=>json!({"complete":id,"error":"Чтение отменено."}),
-                            out=execute(&exe,args)=>match out{
-                                Ok(s)=>json!({"complete":id,"output":s}),
-                                Err(e)=>json!({"complete":id,"unknown":e.contains("вовремя"),"error":e}),
-                            }
-                        };
-                        tracked.lock().unwrap().remove(&id);
-                        let _ = tauri::async_runtime::spawn_blocking(move || send(&writer, result))
-                            .await;
-                    });
-                } else if let Some(id) = msg["stop"].as_u64() {
-                    if let Some(cancel) = jobs.lock().unwrap().remove(&id) {
-                        let _ = cancel.send(());
-                    }
-                } else if let Some(id) = msg["id"].as_u64() {
-                    if let Some(tx) = pending.lock().unwrap().remove(&(id as u32)) {
-                        let result = match msg["error"].as_str() {
-                            Some(e) => Err(e.to_owned()),
-                            None => Ok(msg["value"].clone()),
-                        };
-                        let _ = tx.send(result);
-                    }
-                }
-            }
-            sink.lock().unwrap().take();
-            jobs.lock().unwrap().clear();
-            pending.lock().unwrap().clear();
-        });
-        Ok(Self {
-            process: Mutex::new(child),
-            input,
-            replies,
-        })
-    }
-}
-
-async fn execute(exe: &Path, args: Vec<String>) -> Result<String> {
-    if exe.file_name().and_then(|f| f.to_str()) != Some(super::EXE)
-        || !exe.is_absolute()
-        || args.is_empty()
-    {
-        return Err("Выберите локальный клиент RAC.".into());
-    }
-    Rac::new(exe.to_owned()).invoke(&args).await
-}
-
 async fn file_dialog(op: &str, data: &Value) -> Result<Option<PathBuf>> {
     #[cfg(test)]
     if let Some(name) = data["fixture"].as_str() {
@@ -295,37 +173,56 @@ pub async fn admin(
             }
         }
     }
-    let pipe = bridge
-        .0
-        .get_or_init(Pipe::start)
-        .as_ref()
-        .map_err(Clone::clone)?;
-    let writer = pipe.input.clone();
     if op == "cancel" {
-        send(&writer, json!({"cancel":request}))?;
+        if let Some(tx) = bridge.pending.lock().unwrap().remove(&request) {
+            let _ = tx.send(());
+        }
         return Ok(Value::Null);
     }
-    let (tx, rx) = oneshot::channel();
-    {
-        let mut map = pipe.replies.lock().unwrap();
-        if map.contains_key(&request) {
-            return Err("Повторный номер запроса.".into());
+    let engine = bridge
+        .engine
+        .get_or_init(|| {
+            let folder = if let Some(dir) = std::env::var_os("KRASKA_STATE_DIR") {
+                PathBuf::from(dir)
+            } else {
+                std::env::current_exe()
+                    .map_err(|e| e.to_string())?
+                    .parent()
+                    .ok_or("Недоступен каталог программы.")?
+                    .to_owned()
+            };
+            Engine::open(&folder)
+        })
+        .as_ref()
+        .map_err(Clone::clone)?;
+    let value = if matches!(
+        op.as_str(),
+        "connect"
+            | "properties"
+            | "list"
+            | "restrictions"
+            | "profilePlan"
+            | "profileExport"
+            | "preview"
+    ) {
+        let (tx, rx) = oneshot::channel();
+        {
+            let mut current = bridge.pending.lock().unwrap();
+            if current.contains_key(&request) {
+                return Err("Повторный номер запроса.".into());
+            }
+            current.insert(request, tx);
         }
-        map.insert(request, tx);
-    }
-    let startup = op == "startup";
-    let sent = tauri::async_runtime::spawn_blocking(move || {
-        send(&writer, json!({"id":request,"op":op,"data":data}))
-    })
-    .await;
-    if !matches!(sent, Ok(Ok(()))) {
-        pipe.replies.lock().unwrap().remove(&request);
-        return Err(LOST.into());
-    }
-    let value = rx.await.map_err(|_| LOST.to_string())??;
-    // Custom installations picked in an earlier session come from the local
-    // workspace returned by the worker, never from a webview request.
-    if startup {
+        let result = tokio::select! {biased;
+          _=rx=>Err("Чтение отменено.".into()),
+          result=engine.handle(&op,data)=>result
+        };
+        bridge.pending.lock().unwrap().remove(&request);
+        result?
+    } else {
+        engine.handle(&op, data).await?
+    };
+    if op == "startup" {
         if let Some(saved) = value["connections"].as_array() {
             for entry in saved {
                 let settings = &entry["settings"];

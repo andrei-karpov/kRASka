@@ -10,7 +10,8 @@ public sealed record ImportPlan(AdminContext Context, string Name, bool Update, 
     public bool NoChanges => Update && JsonNode.DeepEquals(Before, Desired);
     public string Summary => string.Join(Environment.NewLine, new[] { (Update ? "Обновить" : "Создать") + " профиль «" + Name + "»" }.Concat(ProfileDocument.Kinds.Select(k =>
         $"{Sections.Acl(k).Title}: добавить {Changes.Count(x => x.Kind == k && x.Before is null)}, изменить {Changes.Count(x => x.Kind == k && x.Before is not null && x.After is not null)}, удалить {Changes.Count(x => x.Kind == k && x.After is null)}")))
-        + Environment.NewLine + Environment.NewLine + (NoChanges ? "Профиль уже соответствует JSON. Изменений нет." : "JSON задаёт полное состояние профиля: отсутствующие записи удаляются, пустой items очищает список. Перед обновлением сохраните копию.");
+        + Environment.NewLine + Environment.NewLine + (NoChanges ? "Профиль уже соответствует JSON. Изменений нет." : "JSON задаёт полное состояние профиля: отсутствующие записи удаляются, пустой items очищает список. Перед обновлением сохраните копию.")
+        + (ProfileDocument.HashNotice(Desired) is { Length: > 0 } note ? Environment.NewLine + Environment.NewLine + note : "");
 }
 public sealed class ProfileService(AdministrationService admin)
 {
@@ -35,6 +36,7 @@ public sealed class ProfileService(AdministrationService admin)
                     {
                         if (field is "allowedRead" or "allowedWrite") item[field] = row.Get(field) is "yes" or "1";
                         else if (field == "port") item[field] = int.Parse(row.Get(field), System.Globalization.CultureInfo.InvariantCulture);
+                        else if (field == "hash" && !row.ContainsKey(field)) continue;
                         else item[field] = row.Get(field);
                     }
                     items.Add(item);
@@ -43,7 +45,7 @@ public sealed class ProfileService(AdministrationService admin)
         }));
         foreach (var section in sections) acl[section.kind] = section.value;
         profile["acl"] = acl;
-        return ProfileDocument.Parse(new JsonObject { ["schemaVersion"] = 1, ["profile"] = profile }.ToJsonString());
+        return ProfileDocument.FromServer(profile);
     }
     public async Task<JsonObject> ExportAsync(AdminContext context, string name, CancellationToken token = default)
     {

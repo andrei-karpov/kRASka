@@ -29,7 +29,7 @@ fn same_commands_and_records_as_dotnet() {
     }
 }
 #[test]
-fn blank_corrupt_and_unsupported_are_distinct() {
+fn quick_blank_corrupt_and_unsupported_are_distinct() {
     assert!(clusters("\r\n  ").unwrap().is_empty());
     assert!(clusters("error: access denied").is_err());
     assert!(clusters("cluster : id\nport    : 0").is_err());
@@ -45,7 +45,7 @@ fn blank_corrupt_and_unsupported_are_distinct() {
     assert_eq!(decode(b"\xef\xbb\xbfhello"), "hello");
 }
 #[test]
-fn endpoint_cannot_be_a_switch_or_command() {
+fn quick_endpoint_cannot_be_a_switch_or_command() {
     for h in ["", "--help", "a b", "a/b", "a:8888", "a\nb", "@user"] {
         assert!(Endpoint::new(h, 1545).is_err(), "{h}");
     }

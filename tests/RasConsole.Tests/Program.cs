@@ -21,7 +21,7 @@ if (args.Length > 0 && args[0] == "--error")
 }
 try
 {
-    var root = Path.GetFullPath(args.Length > 0 ? args[0] : ".");
+    var root = Path.GetFullPath(args.FirstOrDefault(x => !x.StartsWith("--", StringComparison.Ordinal)) ?? ".");
     var passed = new List<string>();
     void Check(bool condition, string name) { if (!condition) throw new Exception("FAILED: " + name); passed.Add(name); Console.WriteLine("PASS " + name); }
     async Task Throws(Func<Task> action, string name, string? contains = null)
@@ -34,6 +34,34 @@ try
         return cap;
     }
     if (args.Contains("--credential-check")) { await CredentialTests.RunAsync(Fixture("8.3.27.2342"), Check); return; }
+    var fullRun = args.Contains("--full");
+    if (!fullRun && args.Any(a => a.EndsWith("-integration", StringComparison.Ordinal) || a == "--integration"))
+        throw new ArgumentException("Для интеграционных сценариев укажите --full и флаг нужного стенда.");
+    var quickCaps = Fixture("8.3.27.2342");
+    Check(quickCaps.Supports("cluster list") && quickCaps.Supports("profile acl module list"), "quick: RAC command discovery");
+    Check(RacOutput.Parse("name : База\n").Single().Get("name") == "База", "quick: RAC output");
+    Task<JsonObject> ExportSample(string output) =>
+        new ProfileService(new AdministrationService(new ChecksumOutput(output), quickCaps, new ConnectionSettings()))
+            .ExportAsync(new AdminContext(Cluster: Guid.Empty.ToString()), "Example");
+    var valid = await ExportSample("hash  : qZk+NkcGgWq6PiVxeFDCbJzQ2J0=\n");
+    Check(ProfileDocument.HashNotice(valid) == "" && JsonNode.DeepEquals(ProfileDocument.Parse(valid.ToJsonString()), valid),
+        "quick: ordinary profile round trip");
+    var wide = Convert.ToBase64String(new byte[32]);
+    var unusual = await ExportSample($"hash  : {wide}\n");
+    Check(ProfileDocument.HashNotice(unusual).Contains("ExampleEntry") && JsonNode.DeepEquals(ProfileDocument.Parse(unusual.ToJsonString()), unusual),
+        "quick: preserve non-SHA1 bytes with object details");
+    var opaque = await ExportSample("hash  : not!base64\n");
+    var note = ProfileDocument.HashNotice(opaque);
+    Check(ProfileDocument.Acl(opaque, "module")["items"]![0]!["hash"]!.GetValue<string>() == "not!base64"
+        && note.Contains("ExampleEntry") && note.Contains("module.items[0].hash") && !note.Contains("not!base64"),
+        "quick: export raw RAC checksum without leaking it in warning");
+    await Throws(() => Task.FromResult(ProfileDocument.Parse(opaque.ToJsonString())), "quick: invalid input identifies permission", "ExampleEntry");
+    if (!fullRun)
+    {
+        Console.WriteLine($"PASS {passed.Count} quick checks");
+        return;
+    }
+    Directory.CreateDirectory(Path.Combine(root, "artifacts", "test-results"));
     foreach (var version in new[] { "8.3.24.1586", "8.3.25.1633", "8.3.27.2342" })
     {
         var cap = Fixture(version);
@@ -78,6 +106,35 @@ try
     Check(((JsonArray)ProfileDocument.Acl(ProfileDocument.Parse(large.ToJsonString()), "addin")["items"]!).Count == 601, "601 items validate without an artificial limit");
     var sameHash = (JsonObject)document.DeepClone(); var modules = (JsonArray)ProfileDocument.Acl(sameHash, "module")["items"]!; var second = modules[0]!.DeepClone(); second["name"] = "Second.epf"; modules.Add(second);
     Check(((JsonArray)ProfileDocument.Acl(ProfileDocument.Parse(sameHash.ToJsonString()), "module")["items"]!).Count == 2, "distinct module names may share SHA1");
+    foreach (var kind in new[] { "module", "addin" })
+    {
+        foreach (var length in new[] { 32, 16, 20, 3, 0 })
+        {
+            var sample = (JsonObject)document.DeepClone();
+            var hash = Convert.ToBase64String(Enumerable.Range(1, length).Select(x => (byte)x).ToArray());
+            ProfileDocument.Acl(sample, kind)["items"]![0]!["hash"] = hash;
+            var restored = ProfileDocument.Parse(sample.ToJsonString());
+            Check(ProfileDocument.Acl(restored, kind)["items"]![0]!["hash"]!.GetValue<string>() == hash,
+                $"JSON preserves {kind} checksum of {length} bytes from RAC");
+        }
+        var invalid = (JsonObject)document.DeepClone();
+        var entry = ProfileDocument.Acl(invalid, kind)["items"]![0]!.AsObject();
+        entry["name"] = "MockEntry";
+        foreach (var hash in new[] { "!!!=", "AB==", "AA== ", "AAAA\n", "AA", "   " })
+        {
+            entry["hash"] = hash;
+            await Throws(() => Task.Run(() => ProfileDocument.Parse(invalid.ToJsonString())), $"invalid {kind} checksum rejected with record name", "MockEntry");
+        }
+        entry.Remove("hash");
+        await Throws(() => Task.Run(() => ProfileDocument.Parse(invalid.ToJsonString())), $"missing {kind} checksum rejected", "hash");
+    }
+    var raw = await ExportSample("hash  : qZk+NkcGgWq6Pi VxeFDCbJzQ2J1=\n");
+    Check(ProfileDocument.Acl(raw, "module")["items"]![0]!["hash"]!.GetValue<string>() == "qZk+NkcGgWq6Pi VxeFDCbJzQ2J1=",
+        "export preserves server representation without re-encoding");
+    var missing = await ExportSample("");
+    Check(ProfileDocument.HashNotice(missing).Contains("ExampleEntry") && !ProfileDocument.Acl(missing, "module")["items"]![0]!.AsObject().ContainsKey("hash"),
+        "missing field remains absent with a warning");
+    await Throws(() => Task.FromResult(ProfileDocument.Parse(missing.ToJsonString())), "missing hash rejected on import", "ExampleEntry");
     var data = new System.Data.DataTable(); data.Columns.Add("name"); data.Columns.Add("descr");
     for (var n = 0; n < 10000; n++) data.Rows.Add("Object" + n, "Описание " + n);
     var filterWatch = Stopwatch.StartNew(); RecordSearch.Apply(data, "9999"); var filtered = data.DefaultView.Count; filterWatch.Stop();
@@ -234,6 +291,17 @@ try
 
 }
 catch (Exception ex) { Console.Error.WriteLine(ex.ToString()); Environment.ExitCode = 1; }
+
+sealed class ChecksumOutput(string field) : IRacTransport
+{
+    public Task<string> ExecuteAsync(IReadOnlyList<string> command, IReadOnlyDictionary<string, string>? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (command.SequenceEqual(new[] { "profile", "list" })) return Task.FromResult("name  : Example\n");
+        if (command.Contains("module")) return Task.FromResult("name  : ExampleEntry\ndescr : Sample\n" + field);
+        return Task.FromResult("");
+    }
+}
 
 sealed class ComOptionsCapture : IRacTransport
 {

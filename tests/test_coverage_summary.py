@@ -10,6 +10,16 @@ spec.loader.exec_module(coverage_summary)
 
 
 class CoverageSummaryTests(unittest.TestCase):
+    def test_quick_build_retains_prior_measurement(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            earlier = coverage_summary.publish(self.report(root), root / 'old', 'a' * 40)
+            source = root / 'old' / 'summary.json'
+            self.assertEqual(coverage_summary.reuse(source, root / 'next'), earlier)
+            source.write_text(json.dumps({**earlier, 'total': 0}), encoding='utf-8')
+            with self.assertRaises(ValueError):
+                coverage_summary.reuse(source, root / 'bad')
+
     def report(self, root, covered=11, total=30, package='RasConsole.Core'):
         path = root / 'coverage.xml'
         path.write_text(f'''<coverage lines-covered="{covered}" lines-valid="{total}" line-rate="0.999">

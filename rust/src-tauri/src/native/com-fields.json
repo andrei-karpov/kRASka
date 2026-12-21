@@ -1,0 +1,224 @@
+{
+  "fields": {
+    "cluster": {
+      "name": "ClusterName",
+      "host": "HostName",
+      "port": "MainPort",
+      "expiration-timeout": "ExpirationTimeout",
+      "lifetime-limit": "LifeTimeLimit",
+      "max-memory-size": "MaxMemorySize",
+      "max-memory-time-limit": "MaxMemoryTimeLimit",
+      "security-level": "SecurityLevel",
+      "errors-count-threshold": "ErrorsCountThreshold",
+      "kill-problem-processes": "KillProblemProcesses",
+      "kill-by-memory-with-dump": "KillByMemoryWithDump",
+      "load-balancing-mode": "LoadBalancingMode",
+      "session-fault-tolerance-level": "SessionFaultToleranceLevel",
+      "ping-period": "PingPeriod",
+      "ping-timeout": "PingTimeout",
+      "restart-schedule": "RestartSchedule"
+    },
+    "server": {
+      "name": "Name",
+      "agent-host": "HostName",
+      "agent-port": "MainPort",
+      "cluster-port": "ClusterMainPort",
+      "using": "MainServer",
+      "infobases-limit": "InfoBasesPerWorkingProcessLimit",
+      "connections-limit": "ConnectionsPerWorkingProcessLimit",
+      "main-server-service": "ServicePrincipalName",
+      "working-process-memory-limit": "WorkingProcessMemoryLimit",
+      "safe-working-processes-memory-limit": "SafeWorkingProcessesMemoryLimit",
+      "critical-processes-total-memory": "CriticalProcessesTotalMemory",
+      "temporary-allowed-processes-total-memory": "TemporaryAllowedProcessesTotalMemory",
+      "temporary-allowed-processes-total-memory-time-limit": "TemporaryAllowedProcessesTotalMemoryTimeLimit",
+      "safe-call-memory-limit": "SafeCallMemoryLimit",
+      "restart-schedule": "RestartSchedule"
+    },
+    "infobase": {
+      "name": "Name",
+      "descr": "Descr"
+    },
+    "manager": {
+      "host": "HostName",
+      "port": "MainPort",
+      "pid": "PID",
+      "descr": "Descr",
+      "using": "MainManager"
+    },
+    "process": {
+      "host": "HostName",
+      "port": "MainPort",
+      "pid": "PID",
+      "running": "Running",
+      "is-enable": "IsEnable",
+      "memory-size": "MemorySize",
+      "started-at": "StartedAt",
+      "capacity": "Capacity",
+      "connections": "Connections",
+      "memory-excess-time": "MemoryExcessTime",
+      "avg-call-time": "AvgCallTime",
+      "avg-db-call-time": "AvgDBCallTime",
+      "avg-lock-call-time": "AvgLockCallTime",
+      "avg-server-call-time": "AvgServerCallTime",
+      "avg-threads": "AvgThreads",
+      "selection-size": "SelectionSize",
+      "available-perfomance": "AvailablePerfomance"
+    },
+    "session": {
+      "session-id": "SessionID",
+      "user-name": "UserName",
+      "app-id": "AppID",
+      "host": "Host",
+      "started-at": "StartedAt",
+      "last-active-at": "LastActiveAt",
+      "hibernate": "Hibernate",
+      "locale": "Locale",
+      "blocked-by-dbms": "blockedByDBMS",
+      "blocked-by-ls": "blockedByLS",
+      "bytes-all": "bytesAll",
+      "bytes-last-5min": "bytesLast5Min",
+      "calls-all": "callsAll",
+      "calls-last-5min": "callsLast5Min",
+      "dbms-bytes-all": "dbmsBytesAll",
+      "dbms-bytes-last-5min": "dbmsBytesLast5Min",
+      "db-proc-info": "dbProcInfo",
+      "db-proc-took": "dbProcTook",
+      "db-proc-took-at": "dbProcTookAt",
+      "duration-all": "durationAll",
+      "duration-all-dbms": "durationAllDBMS",
+      "duration-current": "durationCurrent",
+      "duration-current-dbms": "durationCurrentDBMS",
+      "memory-current": "MemoryCurrent",
+      "memory-last-5min": "MemoryLast5Min",
+      "memory-total": "MemoryAll",
+      "cpu-time-current": "cpuTimeCurrent",
+      "cpu-time-last-5min": "cpuTimeLast5Min",
+      "cpu-time-total": "cpuTimeAll",
+      "current-service-name": "CurrentServiceName"
+    },
+    "connection": {
+      "conn-id": "ConnID",
+      "session-id": "SessionID",
+      "host": "Host",
+      "app-id": "Application",
+      "connected-at": "ConnectedAt",
+      "blocked-by-ls": "blockedByLS"
+    },
+    "lock": {
+      "descr": "LockDescr",
+      "locked-at": "LockedAt",
+      "object": "Object"
+    },
+    "service": {
+      "name": "Name",
+      "descr": "Descr",
+      "main-only": "MainOnly"
+    },
+    "admin": {
+      "name": "Name",
+      "descr": "Descr",
+      "os-user": "SysUserName"
+    },
+    "rule": {
+      "object-type": "ObjectType",
+      "infobase-name": "InfoBaseName",
+      "rule-type": "RuleType",
+      "priority": "Priority",
+      "application-ext": "ApplicationExt"
+    },
+    "profile": {
+      "name": "Name",
+      "descr": "Descr",
+      "config": "SafeModeProfile",
+      "priv": "FullPrivilegedMode",
+      "crypto": "CryptographyAllowed",
+      "all-modules-extension": "AllModulesExtension",
+      "right-extension": "RightExtension",
+      "privileged-mode-roles": "PrivilegedModeRoles",
+      "right-extension-definition-roles": "RightExtensionDefinitionRoles",
+      "modules-available-for-extension": "ModulesAvailableForExtension",
+      "modules-not-available-for-extension": "ModulesNotAvailableForExtension",
+      "directory": "FileSystemFullAccess",
+      "com": "COMFullAccess",
+      "addin": "AddInFullAccess",
+      "module": "UnSafeExternalModuleFullAccess",
+      "app": "ExternalAppFullAccess",
+      "inet": "InternetFullAccess"
+    },
+    "directory": {
+      "alias": "Alias",
+      "descr": "Descr",
+      "physicalPath": "PhysicalPath",
+      "allowedRead": "AllowedRead",
+      "allowedWrite": "AllowedWrite"
+    },
+    "com": {
+      "name": "Name",
+      "descr": "Descr",
+      "fileName": "FileName",
+      "id": "ObjectUUID",
+      "host": "ComputerName"
+    },
+    "addin": {
+      "name": "Name",
+      "descr": "Descr",
+      "hash": "AddInHash"
+    },
+    "module": {
+      "name": "Name",
+      "descr": "Descr",
+      "hash": "ExternalModuleHash"
+    },
+    "app": {
+      "name": "Name",
+      "descr": "Descr",
+      "wild": "CommandMask"
+    },
+    "inet": {
+      "name": "Name",
+      "descr": "Descr",
+      "protocol": "Protocol",
+      "url": "Address",
+      "port": "Port"
+    }
+  },
+  "acl": {
+    "directory": [
+      "GetSecurityProfileVirtualDirectories",
+      "CreateSecurityProfileVirtualDirectory",
+      "RegSecurityProfileVirtualDirectory",
+      "UnregSecurityProfileVirtualDirectory"
+    ],
+    "com": [
+      "GetSecurityProfileCOMClasses",
+      "CreateSecurityProfileCOMClass",
+      "RegSecurityProfileCOMClass",
+      "UnregSecurityProfileCOMClass"
+    ],
+    "addin": [
+      "GetSecurityProfileAddIns",
+      "CreateSecurityProfileAddIn",
+      "RegSecurityProfileAddIn",
+      "UnregSecurityProfileAddIn"
+    ],
+    "module": [
+      "GetSecurityProfileUnSafeExternalModules",
+      "CreateSecurityProfileUnSafeExternalModule",
+      "RegSecurityProfileUnSafeExternalModule",
+      "UnregSecurityProfileUnSafeExternalModule"
+    ],
+    "app": [
+      "GetSecurityProfileApplications",
+      "CreateSecurityProfileApplication",
+      "RegSecurityProfileApplication",
+      "UnregSecurityProfileApplication"
+    ],
+    "inet": [
+      "GetSecurityProfileInternetResources",
+      "CreateSecurityProfileInternetResource",
+      "RegSecurityProfileInternetResource",
+      "UnregSecurityProfileInternetResource"
+    ]
+  }
+}

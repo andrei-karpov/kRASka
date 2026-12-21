@@ -10,7 +10,7 @@ import {
   type Connection,
   type Data,
 } from '../src/api'
-import catalog from './catalog.json'
+import catalog from '../src/catalog.json'
 const path = 'C:\\Program Files\\1cv8\\8.3.27.2342\\bin\\rac.exe'
 export const tools = [{ id: 0, version: '8.3.27.2342', path }]
 export const saved: Bookmark = {

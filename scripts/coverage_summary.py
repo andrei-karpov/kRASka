@@ -21,9 +21,21 @@ def summarize(report):
 
 
 def publish(report, destination, commit):
+    return render(destination, commit, *summarize(report))
+
+
+def reuse(report, destination):
+    previous = json.loads(report.read_text(encoding="utf-8"))
+    if previous.get('module') != 'RasConsole.Core' or previous.get('metric') != 'lines':
+        raise ValueError('Expected line coverage of RasConsole.Core')
+    return render(destination, previous['commit'], previous['covered'], previous['total'])
+
+
+def render(destination, commit, covered, total):
     if not re.fullmatch(r'[0-9a-f]{40}', commit):
         raise ValueError('Expected a full Git commit SHA')
-    covered, total = summarize(report)
+    if type(covered) is not int or type(total) is not int or not 0 <= covered <= total or total == 0:
+        raise ValueError('Missing or inconsistent executable line counts')
     percent = 100 * covered / total
     message = f'{percent:.1f}%'
     color = '#4c1' if percent >= 80 else '#dfb317' if percent >= 60 else '#e05d44'
@@ -56,8 +68,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('report', type=Path)
     parser.add_argument('destination', type=Path)
-    parser.add_argument('--commit', required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--commit')
+    mode.add_argument('--reuse', action='store_true')
     args = parser.parse_args()
+    if args.reuse:
+        reuse(args.report, args.destination)
+        raise SystemExit(0)
     result = publish(args.report, args.destination, args.commit)
     text = f"Core line coverage: **{result['percent']:.1f}%** ({result['covered']}/{result['total']}), commit `{args.commit}`.\n"
     print(text)

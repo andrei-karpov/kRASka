@@ -475,6 +475,20 @@ footer {
   flex-shrink: 0;
   user-select: text;
 }
+.export-notice[role='status'] {
+  align-items: flex-start;
+  white-space: pre-wrap;
+  max-height: min(22vh, 150px);
+  overflow: auto;
+  flex-shrink: 0;
+  color: var(--ink);
+  border-left: 3px solid var(--accent);
+  user-select: text;
+}
+.export-notice .icon {
+  position: sticky;
+  top: 0;
+}
 .spin {
   animation: rotate 1s linear infinite;
 }

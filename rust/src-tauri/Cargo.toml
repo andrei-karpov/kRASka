@@ -1,6 +1,6 @@
 [package]
 name = "kraska"
-version = "2.0.0"
+version = "2.0.1"
 edition = "2021"
 publish = false
 
@@ -8,15 +8,28 @@ publish = false
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+regex = "1"
+getrandom = "0.3"
+tempfile = "3"
+ureq = { version = "3", default-features = false, features = ["json", "gzip", "rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
+sha2 = "0.10"
 base64 = "0.22"
 sha1 = "0.10"
 zip = { version = "6.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 serde_json = "1"
 kraska-core = { path = "../core" }
 tauri = { version = "2", features = [] }
-tokio = { version = "1", features = ["sync"] }
+tokio = { version = "1", features = ["sync", "io-util", "process", "time"] }
 serde = { version = "1", features = ["derive"] }
 rfd = { version = "0.15", default-features = false, features = ["gtk3"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = ["Win32_Security_Cryptography","Win32_System_Com","Win32_System_Ole","Win32_System_Variant","Win32_System_Memory"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+aes-gcm = "0.10"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

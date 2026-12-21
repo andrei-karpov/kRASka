@@ -145,6 +145,7 @@ export default function App() {
   const [tree, setTree] = useState<Record<string, boolean>>({ root: true }),
     [lists, setLists] = useState<Record<string, Row[]>>({})
   const [marks, setMarks] = useState<Record<string, { state: string; title: string }>>({})
+  const [exportNotice, setExportNotice] = useState('')
   const [node, view] = useState<Node>(ROOT),
     [selected, select] = useState<Row[]>([])
   const [filter, search] = useState(''),
@@ -422,6 +423,7 @@ export default function App() {
     }
   }
   function navigate(n: Node, updatedBase?: Row) {
+    setExportNotice('')
     dispatched.current++
     view(n)
     select([])
@@ -776,7 +778,12 @@ export default function App() {
         deletable,
       )}
       {icons(busy ? 'Отменить чтение' : 'Обновить', busy ? <X /> : <RefreshCw />, busy ? abortRead : refresh)}
-      {icons('Отбор сеансов', <Filter />, () => open({ kind: 'filter' }), enabled && node.section === SESSION)}
+      {icons(
+        'Отбор сеансов',
+        <Filter />,
+        () => open({ kind: 'filter' }),
+        enabled && node.section === SESSION,
+      )}
       {icons('Другие действия', <Ellipsis />, () => menuAt(window.innerWidth - 275, 64))}
     </>
   )
@@ -802,8 +809,17 @@ export default function App() {
           {item(
             'Сохранить профиль в JSON…',
             () =>
-              void call('profileExport', { ...request, section: PF, row: { name: profileName } })
-                .then(() => notify('Профиль сохранён.'))
+              void call<{ warning?: string }>('profileExport', {
+                ...request,
+                section: PF,
+                row: { name: profileName },
+              })
+                .then(({ warning }) => {
+                  notify('Профиль «' + profileName + '» сохранён.')
+                  setExportNotice(
+                    warning ? 'Профиль «' + profileName + '» сохранён без пересчёта хешей.\n' + warning : '',
+                  )
+                })
                 .catch(errorOf),
             !!profileName,
           )}
@@ -1139,6 +1155,14 @@ export default function App() {
             </label>
           </div>
         </header>
+        {exportNotice && (
+          <div className="export-notice" role="status">
+            <span>{exportNotice}</span>
+            <button className="icon end" title="Скрыть сведения о хешах" onClick={() => setExportNotice('')}>
+              <X />
+            </button>
+          </div>
+        )}
         {error && (
           <div role="alert">
             <CircleAlert />

@@ -79,6 +79,8 @@ fn full_console() {
         .unwrap()
         .contains("изменён"));
     println!("Profile create, edit and stale-write guard");
+    let wide = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+    let short = "AAAAAAAAAAAAAAAAAAAAAA==";
     for (kind, filename) in [("module", "module.epf"), ("addin", "addin.dll")] {
         let section = format!("profile acl {kind} list");
         let permission = |op: &str, mut data: Value| {
@@ -128,15 +130,51 @@ fn full_console() {
             permission("delete", json!({"row":record}));
         }
         println!("Updated {kind} hash by name, preserved description and sibling");
+        let hash = if kind == "module" { wide } else { short };
+        for (key, value) in [("First", hash), ("Second", hash), ("Unset", "")] {
+            permission(
+                "save",
+                json!({"values":{"name":key,"descr":"Доступ","hash":value}}),
+            );
+        }
     }
-    action(
+    let report = action(
         "profileExport",
         sec,
         json!({"row":row,"fixture":"export.json"}),
     )
     .unwrap();
+    let warning = report["warning"].as_str().unwrap();
+    assert!(warning.contains("First") && warning.contains("32 Б") && warning.contains("16 Б"));
+    assert!(warning.contains("хеш не задан") && !warning.contains(wide));
     let mut doc: Value =
         serde_json::from_slice(&fs::read(root.join("export.json")).unwrap()).unwrap();
+    for (kind, hash) in [("module", wide), ("addin", short)] {
+        let entries = doc["profile"]["acl"][kind]["items"].as_array().unwrap();
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0]["hash"], hash);
+        assert_eq!(entries[1]["hash"], hash);
+        assert_eq!(entries[2]["hash"], "");
+    }
+    let input = json!({"name":name,"update":true,"fixture":"import.json"});
+    fs::copy(root.join("export.json"), root.join("import.json")).unwrap();
+    let unchanged = action("profilePlan", sec, input.clone()).unwrap();
+    assert_eq!(unchanged["noChanges"], true);
+    assert!(unchanged["summary"].as_str().unwrap().contains("32 Б"));
+    let mut broken = doc.clone();
+    broken["profile"]["acl"]["module"]["items"][0]["hash"] = json!("broken!");
+    fs::write(
+        root.join("import.json"),
+        serde_json::to_vec(&broken).unwrap(),
+    )
+    .unwrap();
+    let error = action("profilePlan", sec, input.clone()).unwrap_err();
+    assert!(
+        error.as_str().unwrap().contains("First") && error.as_str().unwrap().contains("module")
+    );
+    println!("Preserved 16-byte, 32-byte and empty checksums, rejected malformed Base64");
+    doc["profile"]["acl"]["module"]["items"][0]["hash"] = json!(short);
+    doc["profile"]["acl"]["module"]["items"][2]["name"] = json!("UnsetCopy");
     doc["profile"]["descr"] = json!("Восстановлен");
     let records = if std::env::var_os("KRASKA_LONG").is_some() {
         601
@@ -146,7 +184,6 @@ fn full_console() {
     let entries=(0..records).map(|i|json!({"name":format!("Component{i:04}"),"descr":format!("Компонента {i}"),"hash":"AAAAAAAAAAAAAAAAAAAAAAAAAAA="})).collect();
     doc["profile"]["acl"]["addin"]["items"] = Value::Array(entries);
     fs::write(root.join("import.json"), serde_json::to_vec(&doc).unwrap()).unwrap();
-    let input = json!({"name":name,"update":true,"fixture":"import.json"});
     let plan = action("profilePlan", sec, input.clone()).unwrap();
     assert_eq!(plan["noChanges"], false);
     action(

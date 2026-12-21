@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 
 mod bridge;
+mod native;
 mod profile_hash;
 use kraska_core::{Endpoint, Rac, Snapshot};
 use serde::Serialize;
@@ -180,10 +181,14 @@ fn register<R: tauri::Runtime>(
 mod functional;
 
 fn main() {
+    use tauri::Manager;
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--com-worker")) {
+        std::process::exit(native::com::worker());
+    }
     let mut context = tauri::generate_context!();
     let mut builder = register(tauri::Builder::default(), installations());
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--check-startup")) {
-        use tauri::Manager;
         // A probe never opens the operator's workspace, changes settings or contacts 1C.
         let empty = std::env::var_os("KRASKA_STATE_DIR")
             .and_then(|path| std::fs::read_dir(path).ok())
@@ -212,5 +217,12 @@ fn main() {
             Ok(())
         });
     }
-    builder.run(context).expect("Не удалось открыть kRASka");
+    builder
+        .build(context)
+        .expect("Не удалось открыть kRASka")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                app.state::<bridge::Bridge>().shutdown()
+            }
+        });
 }

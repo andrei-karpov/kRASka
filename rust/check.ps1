@@ -2,11 +2,14 @@
 # pwsh -File rust/check.ps1
 [CmdletBinding()]
 param(
+    [switch]$Full,
+    [switch]$Layout,
     [string]$RacPath,
     [ValidateRange(1,65535)][int]$TestPort
 )
 $ErrorActionPreference = 'Stop'
 if ($TestPort -and !$RacPath) { throw 'Specify -RacPath with -TestPort.' }
+if ($Layout -and !$Full) { throw 'Layout checks require -Full -Layout.' }
 $cache = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../.cache'))
 $toolchain = Join-Path $cache 'rustup/toolchains/stable-x86_64-pc-windows-msvc/bin'
 $npmCli = Join-Path $cache 'npm/package/bin/npm-cli.js'
@@ -44,9 +47,15 @@ try {
     if (!(Test-Path -LiteralPath 'node_modules/.bin/vitest')) {
         Invoke-KraskaNpm @('ci','--ignore-scripts','--no-fund','--no-audit')
     }
-    Invoke-KraskaNpm @('test')
-    Invoke-KraskaNpm @('run','build')
-    Invoke-KraskaCheck 'cargo' @('test','--locked','--workspace')
+    if ($Full) {
+        Invoke-KraskaNpm @('run','test:full')
+        Invoke-KraskaNpm @('run','build')
+        Invoke-KraskaCheck 'cargo' @('test','--locked','--workspace')
+        if ($Layout) { Invoke-KraskaCheck 'node' @('testing/layout.mjs') }
+    } else {
+        Invoke-KraskaNpm @('test')
+        Invoke-KraskaCheck 'cargo' @('test','--locked','-p','kraska-core','--test','parity','quick_')
+    }
     if ($RacPath) {
         $env:KRASKA_RAC = $rac.FullName
         Invoke-KraskaCheck 'cargo' @('test','--locked','-p','kraska-core','--test','parity','installed_client_help','--','--ignored')

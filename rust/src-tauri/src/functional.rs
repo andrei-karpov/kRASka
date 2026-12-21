@@ -2,6 +2,107 @@
 use super::register;
 mod full;
 mod servers;
+
+#[test]
+#[ignore = "Offline IPC with a synthetic RAC. Requires a separate empty KRASKA_STATE_DIR."]
+fn native_offline_profile() {
+    let root = PathBuf::from(std::env::var_os("KRASKA_STATE_DIR").unwrap());
+    assert!(root.is_absolute() && root.read_dir().unwrap().next().is_none());
+    let rac = root.join(crate::EXE);
+    let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../testing/offline-rac.rs");
+    assert!(std::process::Command::new("rustc")
+        .env("CARGO_MANIFEST_DIR", env!("CARGO_MANIFEST_DIR"))
+        .arg("--edition=2021")
+        .arg(src)
+        .arg("-o")
+        .arg(&rac)
+        .status()
+        .unwrap()
+        .success());
+    let (_app, c) = Console::setup(vec![rac.clone()]);
+    let call = |op: &str, data: Value| c.invoke("admin", json!({"request":1,"op":op,"data":data}));
+    let server=call("saveServer",json!({"settings":{"racPath":rac,"endpoint":"offline.invalid:1545","clusterUser":"fixture"},"clusterPassword":"fake-value","remember":cfg!(windows)})).unwrap();
+    let id = &server["id"];
+    let live = call("connect", json!({"id":id})).unwrap();
+    let cluster = &live["rows"][0]["cluster"];
+    let op = |name: &str, mut d: Value| {
+        d["id"] = id.clone();
+        d["ctx"] = json!({"cluster":cluster});
+        d["generation"] = live["generation"].clone();
+        d["section"] = json!("profile list");
+        call(name, d)
+    };
+    let selected = json!({"name":"Safe"});
+    let current = op("properties", json!({"row":selected})).unwrap();
+    assert!(current["fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f["name"] == "full-privileged-mode" && f["value"] == "yes"));
+    let patch = json!({"row":current["row"],"values":{"descr":"Юг"}});
+    let preview = op("preview", patch.clone()).unwrap().to_string();
+    assert!(preview.contains("Юг") && !preview.contains("fake-value"));
+    op("save", patch.clone()).unwrap();
+    assert!(op("save", patch)
+        .unwrap_err()
+        .to_string()
+        .contains("изменён"));
+    let export = json!({"row":selected,"fixture":"export.json"});
+    let msg = op("profileExport", export.clone()).unwrap();
+    assert!(msg["warning"].as_str().unwrap().contains("Report0000"));
+    let doc = || {
+        serde_json::from_slice::<Value>(&std::fs::read(root.join("export.json")).unwrap()).unwrap()
+    };
+    let first = doc();
+    let items = first["profile"]["acl"]["module"]["items"]
+        .as_array()
+        .unwrap();
+    assert_eq!(items.len(), 501);
+    assert_eq!(items[0]["hash"], "bad! ");
+    let plan = json!({"name":"Safe","update":true,"fixture":"export.json"});
+    let error = op("profilePlan", plan.clone()).unwrap_err().to_string();
+    assert!(error.contains("Report0000") && error.contains("profile.acl.module.items[0]"));
+    std::fs::write(root.join("standard"), "").unwrap();
+    op("profileExport", export).unwrap();
+    let mut next = doc();
+    assert_eq!(next["profile"]["descr"], "Юг");
+    assert_eq!(op("profilePlan", plan.clone()).unwrap()["noChanges"], true);
+    next["profile"]["descr"] = json!("Запад");
+    let updated = "AAAAAAAAAAAAAAAAAAAAAA==";
+    next["profile"]["acl"]["module"]["items"][0]["hash"] = json!(updated);
+    std::fs::write(root.join("export.json"), next.to_string()).unwrap();
+    let checked = op("profilePlan", plan.clone()).unwrap();
+    let apply = json!({"handle":checked["handle"],"backup":true,"fixture":"backup.json"});
+    op("profileApply", apply.clone()).unwrap();
+    assert!(op("profileApply", apply).is_err());
+    assert_eq!(
+        std::fs::read_to_string(root.join("module-hash")).unwrap(),
+        updated
+    );
+    assert_eq!(
+        std::fs::read_to_string(root.join("stub.data")).unwrap(),
+        "Запад"
+    );
+    assert!(std::fs::read_to_string(root.join("backup.json"))
+        .unwrap()
+        .contains("Юг"));
+    assert!(op("profilePlan", plan).unwrap()["noChanges"]
+        .as_bool()
+        .unwrap());
+    assert!(!call("journal", json!({}))
+        .unwrap()
+        .to_string()
+        .contains("fake-value"));
+    assert!(!std::fs::read_to_string(root.join("workspace.json"))
+        .unwrap()
+        .contains("fake-value"));
+    let (_app2, second) = Console::setup(vec![]);
+    let session = second
+        .invoke("admin", json!({"request":1,"op":"startup","data":{}}))
+        .unwrap();
+    assert_eq!(session["connections"][0]["clusterStored"], cfg!(windows));
+    assert_eq!(session["connections"][0]["id"], *id);
+}
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use tauri::{
