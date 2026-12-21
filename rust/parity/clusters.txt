@@ -1,0 +1,11 @@
+cluster           : f9c8feb9-0000-4000-8000-000000000001
+host              : "host-a"
+port              : 1541
+name              : "Кластер ""Север"": тест"
+expiration-timeout: 0
+security-level    : 0
+
+cluster           : f9c8feb9-0000-4000-8000-000000000002
+host              : host-b
+port              : 2541
+name              : "Второй кластер"

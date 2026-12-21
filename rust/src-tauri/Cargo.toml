@@ -1,0 +1,25 @@
+[package]
+name = "kraska"
+version = "2.0.0-alpha.2"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+base64 = "0.22"
+sha1 = "0.10"
+zip = { version = "6.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+serde_json = "1"
+kraska-core = { path = "../core" }
+tauri = { version = "2", features = [] }
+tokio = { version = "1", features = ["sync"] }
+serde = { version = "1", features = ["derive"] }
+rfd = { version = "0.15", default-features = false, features = ["gtk3"] }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
