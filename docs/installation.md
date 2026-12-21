@@ -2,7 +2,7 @@
 
 Архивы для Windows x64 и Linux x64 доступны на странице [стабильного выпуска kRASka](https://github.com/andrei-karpov/kRASka/releases/latest). Среда .NET и инструменты платформы 1С устанавливаются отдельно.
 
-Для [предварительной версии 2.0.0-alpha.2](preview.md#installation) нужны WebView2 в Windows или WebKitGTK 4.1 в Linux. У этой версии свой порядок запуска и выбора каталога настроек.
+Для [предварительной версии 2.0.0](preview.md#installation) нужны WebView2 в Windows или WebKitGTK 4.1 в Linux. У этой версии свой порядок запуска и выбора каталога настроек.
 
 ## Требования стабильной версии
 
