@@ -1742,7 +1742,7 @@ dependencies = [
 
 [[package]]
 name = "kraska"
-version = "2.0.0-alpha.2"
+version = "2.0.0"
 dependencies = [
  "base64 0.22.1",
  "kraska-core",
