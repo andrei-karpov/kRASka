@@ -8,6 +8,8 @@
 
 [Документация](https://andrei-karpov.github.io/kRASka/) · [Скачать kRASka](https://github.com/andrei-karpov/kRASka/releases/latest)
 
+В [предварительном выпуске 2.0.0-alpha.2](https://github.com/andrei-karpov/kRASka/releases/tag/v2.0.0-alpha.2) можно [вычислить и обновить хеш разрешения по файлу](https://andrei-karpov.github.io/kRASka/preview/#file-hash). Кнопка «Из файла…» доступна в свойствах внешних модулей и компонент. Для запуска предварительной версии действуют [отдельные требования](https://andrei-karpov.github.io/kRASka/preview/#installation).
+
 ![Информационные базы и дерево кластера](docs/images/console.png)
 
 ## Возможности
@@ -26,7 +28,7 @@
 
 Импорт JSON обновляет полное состояние профиля: отсутствующие записи ACL удаляются. Для обновления требуется резервная копия; общей транзакции импорта нет.
 
-## Запуск
+## Запуск стабильной версии
 
 Среда .NET и инструменты платформы 1С устанавливаются отдельно.
 

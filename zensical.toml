@@ -10,6 +10,7 @@ strict = true
 extra_css = ["stylesheets/extra.css"]
 nav = [
   { "Обзор" = "index.md" },
+  { "Версия 2.0.0-alpha.2" = "preview.md" },
   { "Установка и обновление" = "installation.md" },
   { "Подключения и авторизация" = "connections.md" },
   { "Администрирование" = "administration.md" },
